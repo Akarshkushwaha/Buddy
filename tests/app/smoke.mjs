@@ -13,20 +13,23 @@ const packaged = process.env.BUDDY_EXE
 const data = mkdtempSync(join(tmpdir(), 'buddy-test-'))
 mkdirSync(output, { recursive: true })
 const problems = []
-/** Without a graphics card the processor draws him and the town, and at full speed it gets to nothing else. */
+/** Without a graphics card, painting the 3D scenes takes seconds. There everything runs but the painting, and no pictures are taken. */
 const slow = Boolean(process.env.CI)
-const args = [...(slow ? ['--disable-gpu', '--enable-unsafe-swiftshader'] : []), ...(packaged ? [] : ['.'])]
 /** How long something may take, in milliseconds on a normal computer. */
 const patience = (ms) => (slow ? ms * 4 : ms)
-const drawLess = () => {
-  window.requestAnimationFrame = (draw) => setTimeout(() => draw(performance.now()), 500)
-  window.cancelAnimationFrame = clearTimeout
+const paintNothing = () => {
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+    WebGL2RenderingContext.prototype[name] = () => {}
+  }
+}
+const picture = async (page, name, options) => {
+  if (!slow) await page.screenshot({ path: `${output}/${name}.png`, ...options })
 }
 
 async function start() {
   const app = await electron.launch({
     executablePath: packaged ?? electronPath,
-    args,
+    args: packaged ? [] : ['.'],
     env: { ...process.env, BUDDY_TEST: '1', BUDDY_DATA_DIR: data },
   })
   const running = app.process()
@@ -46,9 +49,9 @@ async function start() {
       }
     }
   }
-  if (slow) await app.context().addInitScript(drawLess)
+  if (slow) await app.context().addInitScript(paintNothing)
   const body = await opened('/buddy.html')
-  if (slow) await body.evaluate(drawLess)
+  if (slow) await body.evaluate(paintNothing)
   const bubble = await opened('about:blank')
   // A window opened by a page has no size of its own while it is only drawn in memory.
   await bubble.setViewportSize({ width: 340, height: 400 })
@@ -109,7 +112,7 @@ try {
     assert.equal((await buddy.call('settings.get')).onboarded, false)
     assert.equal((await buddy.call('buddy.pose')).visible, false)
     await meeting.getByRole('textbox', { name: 'Your name' }).waitFor({ timeout: patience(15_000) })
-    await meeting.screenshot({ path: `${output}/first-meeting.png` })
+    await picture(meeting, 'first-meeting')
   })
 
   await step('at the first meeting he says each question once and is quiet when the user speaks or it ends', async () => {
@@ -160,7 +163,7 @@ try {
     }))
     assert.ok(bounds.y < area.y + area.height && bounds.y + bounds.height > area.y + area.height, 'his soles are on the taskbar')
     assert.ok(bounds.x + bounds.width <= area.x + area.width + 60)
-    await buddy.body.screenshot({ path: `${output}/buddy.png`, omitBackground: true })
+    await picture(buddy.body, 'buddy', { omitBackground: true })
   })
 
   await step('a typed request is done and he tells about it in his bubble', async () => {
@@ -171,7 +174,7 @@ try {
     await field.fill('Put the refund bug on my list')
     await field.press('Enter')
     await buddy.bubble.getByText('Added "Fix the refund bug"').waitFor()
-    await buddy.bubble.screenshot({ path: `${output}/bubble.png`, omitBackground: true })
+    await picture(buddy.bubble, 'bubble', { omitBackground: true })
     assert.match(await buddy.bubble.getByRole('status').innerText(), /The refund bug is on your list\./)
     assert.deepEqual((await buddy.call('tasks.list')).map((task) => task.title), ['Fix the refund bug'])
     await buddy.bubble.getByRole('status').waitFor({ state: 'detached', timeout: patience(20_000) })
@@ -206,11 +209,11 @@ try {
     await buddy.call('notes.create', { title: 'Launch checklist', markdown: '- [ ] Terms page' })
     const town = await buddy.town()
     await town.waitForTimeout(2500)
-    await town.screenshot({ path: `${output}/town.png` })
+    await picture(town, 'town')
     for (const [index, name] of ['Today', 'Tasks', 'Projects', 'Notes', 'Your time', 'Settings'].entries()) {
       await town.getByRole('button', { name, exact: true }).first().click()
       await town.waitForTimeout(700)
-      await town.screenshot({ path: `${output}/${index + 1}-${name.toLowerCase().replace(' ', '-')}.png` })
+      await picture(town, `${index + 1}-${name.toLowerCase().replace(' ', '-')}`)
       await town.keyboard.press('Escape')
       await town.waitForTimeout(400)
     }
