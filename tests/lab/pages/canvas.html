@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Drawing board</title>
+<canvas id="c" width="700" height="400" style="border: 1px solid"></canvas>
+<script>
+  const draw = c.getContext('2d')
+  draw.font = '24px sans-serif'
+  const spots = [[60, 60, 'Red pen', '#d33'], [60, 160, 'Blue pen', '#36c'], [60, 260, 'Green pen', '#393']]
+  for (const [x, y, name, colour] of spots) {
+    draw.fillStyle = colour
+    draw.fillRect(x, y, 180, 60)
+    draw.fillStyle = 'white'
+    draw.fillText(name, x + 30, y + 38)
+  }
+  c.onclick = ({ offsetX, offsetY }) => {
+    document.title = spots.find(([x, y]) => offsetX > x && offsetX < x + 180 && offsetY > y && offsetY < y + 60)?.[2] ?? 'missed'
+  }
+</script>

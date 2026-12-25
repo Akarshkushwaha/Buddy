@@ -1,0 +1,30 @@
+appId: app.buddy.desktop
+productName: Buddy
+directories:
+  output: dist
+  buildResources: resources
+# The build bundles everything but koffi and sherpa-onnx, which electron-builder adds as the runtime dependencies.
+files:
+  - out/**
+  - resources/icon.*
+  - package.json
+  - '!node_modules/koffi/{doc,vendor}/**'
+# Windows can only load a native module from a real file, and the library beside it only from the same folder.
+asarUnpack:
+  - node_modules/@koromix/**
+  - node_modules/sherpa-onnx-*/**
+# What he hears and speaks with. `npm run models` downloads it.
+extraResources:
+  - from: models
+    to: models
+npmRebuild: false
+electronLanguages: en-US
+win:
+  icon: resources/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: true
+  perMachine: false
+publish: null

@@ -1,0 +1,92 @@
+import { join } from 'node:path'
+import sherpa from 'sherpa-onnx-node'
+import { RATE, type Senses } from './ears'
+
+/** Quieter than this is an empty room, where his name cannot be. Most of the day this saves all of the work. */
+const ROOM = 0.0012
+const QUIET_CHUNKS = 10
+
+/**
+ * The sounds that call him, in the pieces the model knows. After ":" a push in favour of the phrase, after "#" how sure the
+ * model must be. Measured on spoken phrases of many voices and on two hours of other people reading aloud. His bare name
+ * is left out: it was found one time in three, and "nobody" and the like set it off several times in those two hours.
+ */
+const KEYWORDS = `
+▁HE Y ▁BU D D Y :3 #0.1 @hey
+▁HI ▁BU D D Y :3 #0.1 @hi
+▁OKAY ▁BU D D Y :3 #0.1 @okay
+`.trim()
+
+/** `folder` is models/ears. */
+export function createSenses(folder: string): Senses {
+  const file = (name: string) => join(folder, name)
+  const spotter = new sherpa.KeywordSpotter({
+    featConfig: { sampleRate: RATE, featureDim: 80 },
+    modelConfig: {
+      transducer: { encoder: file('encoder.onnx'), decoder: file('decoder.onnx'), joiner: file('joiner.onnx') },
+      tokens: file('tokens.txt'),
+      numThreads: 1,
+      provider: 'cpu',
+    },
+    maxActivePaths: 10,
+    numTrailingBlanks: 1,
+    keywordsBuf: KEYWORDS,
+    keywordsBufSize: Buffer.byteLength(KEYWORDS),
+  })
+  const vad = new sherpa.Vad(
+    {
+      sileroVad: { model: file('vad.onnx'), threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.1, windowSize: 512, maxSpeechDuration: 60 },
+      sampleRate: RATE,
+      numThreads: 1,
+      provider: 'cpu',
+    },
+    65,
+  )
+  let stream: ReturnType<typeof spotter.createStream> | null = null
+  let fed = 0
+  let quiet = 0
+  /** The chunk before the room became loud: his name may have begun in it. */
+  let previous: Float32Array | null = null
+
+  const feed = (samples: Float32Array) => {
+    stream!.acceptWaveform({ samples, sampleRate: RATE })
+    fed += samples.length
+  }
+
+  return {
+    findName: (samples) => {
+      const loudness = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length)
+      quiet = loudness < ROOM ? quiet + 1 : 0
+      if (quiet > QUIET_CHUNKS) {
+        stream = null
+        previous = samples
+        return null
+      }
+      if (!stream) {
+        stream = spotter.createStream()
+        fed = 0
+        if (previous) feed(previous)
+      }
+      feed(samples)
+      while (spotter.isReady(stream)) {
+        spotter.decode(stream)
+        const { keyword, start_time, timestamps } = spotter.getResult(stream)
+        if (!keyword) continue
+        const ago = (time = 0) => Math.max(0, fed / RATE - start_time - time) * 1000
+        return { began: ago(timestamps[0]), ended: ago(timestamps.at(-1)) }
+      }
+      return null
+    },
+    forget: () => {
+      stream = null
+      previous = null
+      vad.reset()
+      while (!vad.isEmpty()) vad.pop()
+    },
+    isSpeech: (samples) => {
+      vad.acceptWaveform(samples)
+      while (!vad.isEmpty()) vad.pop()
+      return vad.isDetected()
+    },
+  }
+}

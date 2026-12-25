@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Sam Rivera - Chatter</title>
+<style>
+  body { font: 16px sans-serif; margin: 0; display: grid; grid-template-columns: 240px 1fr; height: 100vh }
+  nav { background: #eee; padding: 12px } nav button { display: block; margin: 6px 0 }
+  main { display: flex; flex-direction: column; padding: 12px } #log { flex: 1; overflow: auto }
+  #box { border: 1px solid #888; padding: 8px; min-height: 20px }
+</style>
+<nav><h2>Chats</h2><button onclick="chat('Sam Rivera')">Sam Rivera</button><button onclick="chat('Priya Shah')">Priya Shah</button></nav>
+<main>
+  <h1 id="who">Sam Rivera</h1>
+  <div id="log"><p>Are you still coming at three?</p><p>I'm at the cafe already.</p></div>
+  <!-- A rich text box, as in WhatsApp, Slack and Teams: it takes typing, not a value. -->
+  <div id="box" contenteditable role="textbox" aria-label="Message Sam Rivera" onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send() }"></div>
+  <button aria-label="Send" onclick="send()">➤</button>
+</main>
+<script>
+  function chat(name) {
+    who.textContent = name
+    log.innerHTML = '<p>Hi!</p>'
+    box.ariaLabel = 'Message ' + name
+    document.title = name + ' - Chatter'
+  }
+  function send() {
+    const said = document.createElement('p')
+    said.textContent = 'You: ' + box.innerText
+    log.append(said)
+    box.textContent = ''
+  }
+</script>

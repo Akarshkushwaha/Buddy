@@ -1,0 +1,36 @@
+# dependencies
+/node_modules
+
+# builds
+/out/
+/dist/
+*.tsbuildinfo
+
+# tests
+/coverage
+/tests/app/output/
+
+# secrets
+.env*.local
+*.pem
+
+# logs and system files
+*.log
+.DS_Store
+.vscode/
+
+# private working notes
+context.md
+rule.md
+implementation_plan.md
+task.md
+walkthrough.md
+.agents/
+
+# left over from the old web app
+/.next/
+/.vendo/
+next-env.d.ts
+
+# downloaded by npm run models
+/models/

@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Paperwork</title>
+<style>body { font: 16px sans-serif; margin: 0; display: grid; grid-template-columns: 200px 1fr; height: 100vh } nav { background: #eee; padding: 12px } #t, #b { outline: none; padding: 8px } #t { font-size: 28px }</style>
+<nav><h2>Paperwork</h2><button onclick="fresh()">New page</button><ul id="pages"><li><button>Trip ideas</button></li></ul></nav>
+<main id="page"><h1>Trip ideas</h1><p>Lisbon in May, Kyoto in November, Bergen in June.</p></main>
+<script>
+  function fresh() {
+    page.innerHTML = '<div id="t" contenteditable role="textbox" aria-label="Title"></div><div id="b" contenteditable role="textbox" aria-multiline="true" aria-label="Page text"></div>'
+    t.focus()
+  }
+</script>

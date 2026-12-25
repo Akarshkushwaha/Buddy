@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Workshop sign-up</title>
+<style>body { font: 16px sans-serif; max-width: 520px; margin: 24px auto } label { display: block; margin: 10px 0 }</style>
+<h1>Workshop sign-up</h1>
+<form onsubmit="event.preventDefault(); document.title = 'Thank you'; document.body.innerHTML = '<h1>Thank you, ' + who.value + '</h1><p id=r>' + [mail.value, day.value, vegan.checked, notes.value].join(' | ') + '</p>'">
+  <label>Full name <input id="who" /></label>
+  <label>Email <input id="mail" type="email" /></label>
+  <label>Day <select id="day"><option>Monday</option><option>Wednesday</option><option>Friday</option></select></label>
+  <label><input id="vegan" type="checkbox" /> Vegan lunch</label>
+  <label>Notes <textarea id="notes"></textarea></label>
+  <button>Sign up</button>
+</form>

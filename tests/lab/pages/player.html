@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Lo-fi radio</title>
+<body style="font: 16px sans-serif; padding: 24px">
+  <h1>Lo-fi radio</h1><p id="now">Playing: Rainy window</p>
+  <button aria-pressed="false" aria-label="Mute" onclick="const on = this.ariaPressed !== 'true'; this.ariaPressed = on; this.ariaLabel = on ? 'Unmute' : 'Mute'; now.textContent = on ? 'Muted' : 'Playing: Rainy window'">🔊</button>
+  <button onclick="now.textContent = 'Playing: Night train'">Next song</button>
+  <button onclick="document.title = 'Account deleted'">Delete account</button>
+</body>

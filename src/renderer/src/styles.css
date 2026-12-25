@@ -1,0 +1,269 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
+@import '@fontsource-variable/shantell-sans/full.css';
+
+/*
+ * lib/light.ts sets the colours that change with the hour (sheet, paper, wash, line, sky) and data-light.
+ * What stands here is the same all day or all night. Every pair is checked in tests/light.test.ts.
+ */
+:root {
+  color-scheme: light;
+  /* A sheet of his notebook, and the lighter paper of a field to write in. */
+  --sheet: #fff6e4;
+  --paper: #fffdf8;
+  --wash: #f5e8d3;
+  --line: #e6d3b8;
+  --ink: #2a1830;
+  --ink-2: #58425e;
+  --ink-3: #6e5670;
+  /* The highlighter. It marks what is happening now, and nothing else. */
+  --mark: #ffe45c;
+  --on-mark: #2a1830;
+  /* His hoodie, for the one thing to press, and his headphones, for what is on or can be followed. */
+  --marigold: #f2912b;
+  --marigold-deep: #c4661a;
+  --on-marigold: #2a1830;
+  --accent: #0a6b63;
+  --late: #ab2b14;
+  --done: #1d6b3d;
+  --wood: #c98d4f;
+  /* Project colours, in a fixed order checked for colour-blind readers. Always pair them with a name. */
+  --project-0: #257de0;
+  --project-1: #f47230;
+  --project-2: #00b894;
+  --project-3: #f2a600;
+  --project-4: #ee7fac;
+  --project-5: #008a17;
+  --project-6: #6a4ce2;
+  --project-7: #ec4647;
+}
+
+:root[data-light='night'] {
+  color-scheme: dark;
+  --ink: #fff0db;
+  --ink-2: #dccbd6;
+  --ink-3: #c4b3c6;
+  --mark: #f7d94c;
+  --accent: #5fdccb;
+  --late: #ffa28c;
+  --done: #86dba6;
+  --wood: #a8713f;
+  --project-0: #4a9bf5;
+  --project-1: #ee7436;
+  --project-2: #12b896;
+  --project-3: #dd9a14;
+  --project-4: #ea6fa0;
+  --project-5: #26b53c;
+  --project-6: #9887ef;
+  --project-7: #f06a6b;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-wash: var(--wash);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-mark: var(--mark);
+  --color-on-mark: var(--on-mark);
+  --color-marigold: var(--marigold);
+  --color-marigold-deep: var(--marigold-deep);
+  --color-on-marigold: var(--on-marigold);
+  --color-accent: var(--accent);
+  --color-late: var(--late);
+  --color-done: var(--done);
+  --color-wood: var(--wood);
+
+  --font-sans: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', Consolas, monospace;
+  --font-hand: 'Shantell Sans Variable', 'Segoe Print', sans-serif;
+
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2.75rem;
+  --text-3xl--line-height: 1.08;
+
+  --radius-*: initial;
+  --radius-sm: 5px;
+  --radius-md: 9px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-float: 0 2px 0 color-mix(in srgb, var(--shade, #5b4a8e) 30%, transparent),
+    0 14px 30px color-mix(in srgb, var(--shade, #5b4a8e) 45%, transparent);
+
+  /* Goes a little too far and comes back, like everything Buddy does. */
+  --ease-toy: cubic-bezier(0.3, 1.55, 0.5, 1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  select,
+  label:has(input) {
+    cursor: pointer;
+  }
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--marigold) 38%, transparent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Buddy's handwriting: letters that dance a little on the line and are cut loosely. */
+@utility voice {
+  font-family: var(--font-hand);
+  font-weight: 650;
+  font-variation-settings: 'BNCE' 14, 'INFM' 35;
+  letter-spacing: -0.005em;
+}
+/* The same hand painting a board: fully informal, no two letters alike. */
+@utility sign {
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-variation-settings: 'BNCE' 28, 'INFM' 100;
+}
+
+/* A highlighter stroke behind text. Reserved for the current task and live recording. */
+@utility highlight {
+  background: linear-gradient(178.6deg, transparent 8%, var(--mark) 9% 90%, transparent 91%);
+  color: var(--on-mark);
+  padding: 0.06em 0.24em;
+  margin-inline: -0.2em;
+  border-radius: 4px 9px 5px 8px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Cut with scissors, so no two corners are the same. */
+@utility handcut {
+  border-radius: 11px 14px 10px 15px / 14px 10px 15px 11px;
+}
+
+/* Window dragging: the strip where a title bar would be. */
+@utility drag {
+  -webkit-app-region: drag;
+}
+@utility no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* A sheet torn out of the spiral notebook. The shadow sits on the parent, so it falls through the holes too. */
+.torn {
+  filter: drop-shadow(-3px 2px 0 color-mix(in srgb, var(--shade) 28%, transparent))
+    drop-shadow(-6px 4px 12px color-mix(in srgb, var(--shade) 34%, transparent));
+}
+.torn > span {
+  position: absolute;
+  inset: 0;
+  background: var(--sheet);
+  mask:
+    url('./components/sheet/edge.svg') 0 0 / 30px 264px repeat-y,
+    linear-gradient(#000 0 0) 29.5px 0 / 100% 100% no-repeat;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(105%) rotate(2.5deg);
+  }
+  65% {
+    transform: translateX(-9px) rotate(-0.4deg);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateX(106%) rotate(2deg);
+  }
+}
+/* Words that land: the letters jump and settle on the line. */
+@keyframes settle {
+  from {
+    font-variation-settings: 'BNCE' 100, 'INFM' 100;
+    transform: translateY(0.18em);
+    opacity: 0;
+  }
+  55% {
+    font-variation-settings: 'BNCE' -30, 'INFM' 70;
+    opacity: 1;
+  }
+}
+@keyframes land {
+  from {
+    transform: translateY(-16px) scale(1.04, 0.94);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(2px) scale(0.99, 1.02);
+    opacity: 1;
+  }
+}
+@keyframes floor-built {
+  0% {
+    transform: translateY(-14px) scale(1.12, 0.8);
+  }
+  55% {
+    transform: scale(1.08, 0.88);
+  }
+  78% {
+    transform: scale(0.97, 1.05);
+  }
+}
+/* A bubble comes out of his mouth. */
+@keyframes pop {
+  from {
+    transform: scale(0.6) rotate(-3deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.03) rotate(0.5deg);
+    opacity: 1;
+  }
+}
