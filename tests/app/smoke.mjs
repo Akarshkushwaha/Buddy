@@ -13,11 +13,20 @@ const packaged = process.env.BUDDY_EXE
 const data = mkdtempSync(join(tmpdir(), 'buddy-test-'))
 mkdirSync(output, { recursive: true })
 const problems = []
+/** Without a graphics card the processor draws him and the town, and at full speed it gets to nothing else. */
+const slow = Boolean(process.env.CI)
+const args = [...(slow ? ['--disable-gpu', '--enable-unsafe-swiftshader'] : []), ...(packaged ? [] : ['.'])]
+/** How long something may take, in milliseconds on a normal computer. */
+const patience = (ms) => (slow ? ms * 4 : ms)
+const drawLess = () => {
+  window.requestAnimationFrame = (draw) => setTimeout(() => draw(performance.now()), 500)
+  window.cancelAnimationFrame = clearTimeout
+}
 
 async function start() {
   const app = await electron.launch({
     executablePath: packaged ?? electronPath,
-    args: packaged ? [] : ['.'],
+    args,
     env: { ...process.env, BUDDY_TEST: '1', BUDDY_DATA_DIR: data },
   })
   const running = app.process()
@@ -37,7 +46,9 @@ async function start() {
       }
     }
   }
+  if (slow) await app.context().addInitScript(drawLess)
   const body = await opened('/buddy.html')
+  if (slow) await body.evaluate(drawLess)
   const bubble = await opened('about:blank')
   // A window opened by a page has no size of its own while it is only drawn in memory.
   await bubble.setViewportSize({ width: 340, height: 400 })
@@ -61,7 +72,8 @@ const step = async (name, work) => {
 }
 
 async function until(what, check, seconds = 15) {
-  for (let tries = 0; tries < seconds * 10; tries++) {
+  const end = Date.now() + patience(seconds * 1000)
+  while (Date.now() < end) {
     if (await check()) return
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
@@ -96,7 +108,7 @@ try {
     const meeting = await buddy.town()
     assert.equal((await buddy.call('settings.get')).onboarded, false)
     assert.equal((await buddy.call('buddy.pose')).visible, false)
-    await meeting.getByRole('textbox', { name: 'Your name' }).waitFor({ timeout: 15_000 })
+    await meeting.getByRole('textbox', { name: 'Your name' }).waitFor({ timeout: patience(15_000) })
     await meeting.screenshot({ path: `${output}/first-meeting.png` })
   })
 
@@ -113,11 +125,8 @@ try {
         throw new DOMException('A test has no microphone', 'NotFoundError')
       }
     })
-    const talking = (words) =>
-      until(`"${words}"`, async () => {
-        const { activity, says } = await buddy.call('buddy.state')
-        return activity === 'talking' && says.includes(words)
-      })
+    // He speaks only for a moment, which a slow computer can miss by asking what he is doing.
+    const talking = (words) => until(`"${words}"`, () => said.some(({ says }) => says.includes(words)))
     const skip = () => meeting.getByRole('button', { name: 'Skip this' }).click()
     await skip()
     await talking('I need a key')
@@ -165,7 +174,7 @@ try {
     await buddy.bubble.screenshot({ path: `${output}/bubble.png`, omitBackground: true })
     assert.match(await buddy.bubble.getByRole('status').innerText(), /The refund bug is on your list\./)
     assert.deepEqual((await buddy.call('tasks.list')).map((task) => task.title), ['Fix the refund bug'])
-    await buddy.bubble.getByRole('status').waitFor({ state: 'detached', timeout: 20_000 })
+    await buddy.bubble.getByRole('status').waitFor({ state: 'detached', timeout: patience(20_000) })
   })
 
   await step('clicks reach him and nothing beside him', async () => {
@@ -181,7 +190,8 @@ try {
           }
           const point = { x: px, y: py }
           window.webContents.send('pointer', { body: point, bubble: { x: -500, y: -500 } })
-          await new Promise((resolve) => setTimeout(resolve, 200))
+          const end = Date.now() + 10_000
+          while (ignores === null && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50))
           delete window.setIgnoreMouseEvents
           return ignores === null ? null : !ignores
         },
@@ -213,9 +223,9 @@ try {
     assert.ok(pages.length >= 9, `only ${pages.length} pages`)
     for (const page of pages) {
       await sheet.locator('li button', { hasText: page }).first().click()
-      await sheet.getByRole('heading', { name: page, exact: true }).waitFor({ timeout: 5000 })
+      await sheet.getByRole('heading', { name: page, exact: true }).waitFor({ timeout: patience(5000) })
       await sheet.getByRole('button', { name: 'All settings' }).click()
-      await sheet.getByRole('heading', { name: 'Settings', exact: true }).waitFor({ timeout: 5000 })
+      await sheet.getByRole('heading', { name: 'Settings', exact: true }).waitFor({ timeout: patience(5000) })
     }
     await town.keyboard.press('Escape')
   })
@@ -232,7 +242,7 @@ try {
     await buddy.body.exposeFunction('noteState', (says) => says?.includes('Call the bank') && said.push(says))
     await buddy.body.evaluate(() => window.buddy.on('buddy', ({ activity, says }) => activity === 'talking' && window.noteState(says)))
     await buddy.call('tasks.create', { title: 'Call the bank', remindAt: Date.now() - 1000 })
-    await buddy.bubble.getByText('Call').first().waitFor({ timeout: 45_000 })
+    await buddy.bubble.getByText('Call').first().waitFor({ timeout: patience(45_000) })
     assert.ok(said.length > 0)
     assert.ok(!existsSync(join(data, 'notifications.log')), 'no Windows notification on top of it')
   })
