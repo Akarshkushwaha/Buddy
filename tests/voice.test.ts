@@ -54,6 +54,7 @@ function buddy(overrides: Partial<ConversationTools> = {}) {
         chats.push({ text, options, reply: (text) => resolve({ text, actions: [] }), fail: reject })
       }),
     sleep: () => void log.push('sleep'),
+    hide: () => void log.push('hide'),
     dictation: {
       foreground: () => null,
       isKeyDown: () => false,
@@ -152,6 +153,16 @@ describe('a conversation', () => {
     const b = buddy()
     await b.name()
     await b.words(words)
+    expect(b.chats).toHaveLength(0)
+    expect(b.doing()).toBe('idle')
+  })
+
+  test('hides when told to, spoken or typed, without asking the AI', async () => {
+    const b = buddy()
+    await b.name()
+    await b.words('Buddy, go away.')
+    b.talk.tell('hide')
+    await vi.waitFor(() => expect(b.log.filter((entry) => entry === 'hide')).toHaveLength(2))
     expect(b.chats).toHaveLength(0)
     expect(b.doing()).toBe('idle')
   })
@@ -421,6 +432,7 @@ test.each([
 test('commands and unfinished sentences', () => {
   expect(quickCommand('Stop the timer for Ledgerline')).toBeNull()
   expect(quickCommand('Okay, stop talking now.')).toBe('stop')
+  expect(quickCommand('Hide the refund task')).toBeNull()
   expect(unfinished('Add milk and...')).toBe(true)
   expect(unfinished('Add milk.')).toBe(false)
   expect(inHisWords(new Error('Voice needs a Groq key. Add one in Settings.'))).toBe('Voice needs a Groq key.')

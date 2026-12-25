@@ -10,12 +10,15 @@ const QUIET_CHUNKS = 10
  * The sounds that call him, in the pieces the model knows. After ":" a push in favour of the phrase, after "#" how sure the
  * model must be. Measured on spoken phrases of many voices and on two hours of other people reading aloud. His bare name
  * is left out: it was found one time in three, and "nobody" and the like set it off several times in those two hours.
+ * The odd spellings are how the model writes down other accents. In an echoing room they raised Hindi speakers of English
+ * from 12 to 25 of 32, at the price of two false alarms in those two hours, both from "hey body".
  */
-const KEYWORDS = `
-▁HE Y ▁BU D D Y :3 #0.1 @hey
-▁HI ▁BU D D Y :3 #0.1 @hi
-▁OKAY ▁BU D D Y :3 #0.1 @okay
-`.trim()
+const KEYWORDS = [
+  '▁HE Y ▁BU D D Y', '▁HI ▁BU D D Y', '▁OKAY ▁BU D D Y',
+  '▁HE Y ▁BO D Y', '▁HE Y ▁BA D Y', '▁HE Y ▁BU D Y', '▁HA Y ▁BU D D Y', '▁HE Y ▁BU T T Y', '▁HE Y ▁BA D D Y',
+]
+  .map((sounds, index) => `${sounds} :3 #0.05 @${index}`)
+  .join('\n')
 
 /** `folder` is models/ears. */
 export function createSenses(folder: string): Senses {

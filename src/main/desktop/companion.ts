@@ -63,6 +63,8 @@ export function createCompanion(tools: CompanionTools) {
   /** He is up at a spot in an app, or was a moment ago. */
   let working = false
   let napUntil = 0
+  /** The user sent him off the screen. He comes back when he is called. */
+  let sentAway = false
   let userAway = false
   let runner: NodeJS.Timeout | undefined
   let looker: NodeJS.Timeout | undefined
@@ -219,6 +221,7 @@ export function createCompanion(tools: CompanionTools) {
 
   function show(next: BuddyState): void {
     if (napUntil > 0 && next.activity !== 'idle') wakeUp()
+    if (next.activity === 'listening') sentAway = false
     state = next
     // Shown first, so that he can be seen running to the spot.
     look()
@@ -238,7 +241,7 @@ export function createCompanion(tools: CompanionTools) {
     userAway = idle >= ASLEEP_AFTER
     const locked = !testing && powerMonitor.getSystemIdleState(ASLEEP_AFTER) === 'locked'
     const outOfPlace = showing && (isFullScreenInFront() || (townInFront() && !entering))
-    const away = !tools.met() || locked || (outOfPlace && !isBusy())
+    const away = !tools.met() || locked || ((outOfPlace || sentAway) && !isBusy())
     if (away !== hidden) appear(!away)
     if ((shownState().activity === 'sleeping') !== wasAsleep) send(body, 'buddy', shownState())
     if (hidden || legs.held()) return
@@ -379,6 +382,7 @@ export function createCompanion(tools: CompanionTools) {
     typing = on
     if (on) {
       wakeUp()
+      sentAway = false
       look()
       bubbleWanted = true
       showBubble()
@@ -393,6 +397,11 @@ export function createCompanion(tools: CompanionTools) {
     napUntil = Date.now() + NAP
     tools.napping(true)
     send(body, 'buddy', shownState())
+  }
+
+  function hide(on = true): void {
+    sentAway = on
+    look()
   }
 
   function wakeUp(): void {
@@ -413,6 +422,7 @@ export function createCompanion(tools: CompanionTools) {
       { label: 'Open the town', click: () => tools.openTown() },
       { type: 'separator' },
       asleep ? { label: 'Wake up', click: wakeUp } : { label: 'Sleep for an hour', click: nap },
+      { label: 'Hide until I call you', click: () => hide() },
       { label: 'Settings', click: () => tools.openTown({ view: 'settings' }) },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
@@ -545,6 +555,9 @@ export function createCompanion(tools: CompanionTools) {
     menu: whileThere(menu),
     type: whileThere(type),
     nap: whileThere(nap),
+    hide: whileThere(hide),
+    /** For the icon beside the clock. */
+    showOrHide: whileThere(() => hide(!sentAway)),
     wakeUp: whileThere(wakeUp),
     bubble: whileThere((on: boolean) => {
       bubbleWanted = on || typing

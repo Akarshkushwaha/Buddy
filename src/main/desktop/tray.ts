@@ -10,6 +10,7 @@ interface Actions {
   type: () => void
   dictate: () => void
   open: () => void
+  showOrHide: () => void
 }
 
 /** Windows cuts longer tooltips off anyway. */
@@ -27,6 +28,7 @@ export function startTray(actions: Actions): void {
         { label: 'Type to him', click: actions.type },
         { label: 'Dictate', click: actions.dictate },
         { label: 'Open the town', click: actions.open },
+        { label: 'Show or hide him', click: actions.showOrHide },
         { type: 'separator' },
         {
           label: 'Pause activity tracking',

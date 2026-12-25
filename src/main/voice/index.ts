@@ -42,6 +42,8 @@ export interface ConversationTools {
   chat: (text: string, options: ChatOptions) => Promise<Pick<ChatMessage, 'text' | 'actions'>>
   /** The user told him to go to sleep. */
   sleep: () => void
+  /** The user sent him off the screen. */
+  hide: () => void
   /** What typing into the app in front needs. */
   dictation: DictationTools
 }
@@ -249,12 +251,18 @@ export function createConversation(tools: ConversationTools) {
     await goOn(await hearRequest(CALLED, signal, kept), signal)
   }
 
+  /** Does what needs no AI. False when it was something else. */
+  function obeyed(text: string): boolean {
+    const quick = quickCommand(text)
+    if (quick === 'sleep') tools.sleep()
+    if (quick === 'hide') tools.hide()
+    return quick !== null
+  }
+
   /** Answers, and stays with the user for as long as they go on talking. */
   async function goOn(said: string, signal: AbortSignal): Promise<void> {
     for (let text = said; text; ) {
-      const quick = quickCommand(text)
-      if (quick === 'sleep') tools.sleep()
-      if (quick) return
+      if (obeyed(text)) return
       await answer(text, signal)
       state = { ...state, ...calm, says: state.says, actions: state.actions, activity: 'listening', turn: state.turn + 1 }
       text = await hearRequest(FOLLOW_UP, signal)
@@ -413,7 +421,9 @@ export function createConversation(tools: ConversationTools) {
     /** The same as saying it. */
     tell: (text: string) => {
       closeEar()
-      begin((signal) => (quickCommand(text) === 'stop' ? Promise.resolve() : answer(text, signal)))
+      begin(async (signal) => {
+        if (!obeyed(text)) await answer(text, signal)
+      })
     },
     say,
     answer: (yes: boolean) => decide?.(yes),

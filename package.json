@@ -1,7 +1,7 @@
 {
   "name": "buddy",
   "productName": "Buddy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "A small 3D character who lives on your desktop, listens to you and gets things done.",
   "author": "Akarsh Kushwaha",

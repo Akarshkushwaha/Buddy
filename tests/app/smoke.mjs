@@ -269,6 +269,19 @@ try {
     assert.match(note.preview, /Terms page and refunds/)
   })
 
+  await step('he hides when told to and comes back when called', async () => {
+    const seen = async () => (await buddy.call('buddy.pose')).visible
+    await buddy.call('buddy.tell', 'go away')
+    await until('Buddy to hide', async () => !(await seen()))
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    assert.equal(await seen(), false, 'he stays away')
+    await buddy.call('buddy.type', true)
+    await until('Buddy to come back', seen)
+    await buddy.call('buddy.type', false)
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    assert.equal(await seen(), true, 'he stays')
+  })
+
   /** He jumps down onto the taskbar when he comes back. */
   const inTheAir = async () => {
     await buddy.call('settings.set', { onboarded: false })

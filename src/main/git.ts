@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import type { FoundRepo, GitState, Ms } from '@shared/types'
 import { listProjects, saveGitState } from './db/projects'
@@ -96,7 +96,7 @@ export async function scanAll(): Promise<void> {
   })
 }
 
-/** Git folders directly under the projects folder that no project uses yet, latest commit first. */
+/** The projects folder itself, when it is a repository, and the Git folders directly under it that no project uses yet, latest commit first. */
 export async function discoverRepos(): Promise<FoundRepo[]> {
   const { projectsRoot } = getSettings()
   if (!projectsRoot) return []
@@ -104,10 +104,11 @@ export async function discoverRepos(): Promise<FoundRepo[]> {
     throw new Error(`The folder ${projectsRoot} cannot be read. Choose another projects folder.`)
   })
   const used = listProjects().flatMap((project) => project.repoPath ?? [])
-  const folders = entries
-    .filter((entry) => entry.isDirectory())
-    .map(({ name }) => ({ name, path: join(projectsRoot, name) }))
-    .filter(({ path }) => existsSync(join(path, '.git')) && !used.some((other) => relative(other, path) === ''))
+  const inside = entries.filter((entry) => entry.isDirectory()).map(({ name }) => ({ name, path: join(projectsRoot, name) }))
+  // People also choose the folder of one project. A drive has no name of its own.
+  const folders = [{ name: basename(projectsRoot) || projectsRoot, path: projectsRoot }, ...inside].filter(
+    ({ path }) => existsSync(join(path, '.git')) && !used.some((other) => relative(other, path) === ''),
+  )
   const found: FoundRepo[] = []
   await fewAtOnce(folders, async (folder) => {
     // A repository Git cannot read is still worth offering; its scan then says what is wrong.

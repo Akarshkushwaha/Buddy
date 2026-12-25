@@ -101,3 +101,11 @@ test('offers unused repositories one level deep, latest commit first', async () 
   saveSettings({ projectsRoot: join(root, 'gone') })
   await expect(discoverRepos()).rejects.toThrow('cannot be read')
 })
+
+test('offers the chosen folder itself when it is a repository, until it is a project', async () => {
+  const folder = join(root, 'busy')
+  saveSettings({ projectsRoot: folder })
+  expect(await discoverRepos()).toEqual([{ name: 'busy', path: folder, lastCommitAt: now - 2 * HOUR }])
+  createProject({ name: 'busy', repoPath: folder })
+  expect(await discoverRepos()).toEqual([])
+})

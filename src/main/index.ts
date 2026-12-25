@@ -79,6 +79,7 @@ const conversation = createConversation({
   transcribe,
   chat: sendChat,
   sleep: () => companion.nap(),
+  hide: () => companion.hide(),
   dictation: {
     foreground,
     isKeyDown,
@@ -266,6 +267,7 @@ async function start(): Promise<void> {
       type: () => companion.type(true),
       dictate: () => conversation.dictation.toggle(),
       open: () => visitTown(),
+      showOrHide: () => companion.showOrHide(),
     })
   }
   app.on('second-instance', () => visitTown())

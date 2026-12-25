@@ -6,7 +6,7 @@ const plain = (text: string) =>
     .trim()
 
 /** What Whisper makes of "Hey Buddy" at the start of a sentence, with whatever comma follows. */
-const NAME = /^\W*(?:(?:hey|hi|hello|ok|okay|a|eh)[\s,.!-]+)?(?:buddy|buddie|budy|bady|bodhi|badi)\b[\s,.!?:;…-]*/i
+const NAME = /^\W*(?:(?:(?:hey|hi|hello|ok|okay|a|eh)[\s,.!-]+)?(?:buddy|buddie|budy|bady|bodhi|badi)|(?:hey|hi)[\s,.!-]+(?:body|birdie|betty))\b[\s,.!?:;…-]*/i
 
 /** Takes his name off the front, however often it was said. */
 export function withoutName(text: string): string {
@@ -33,10 +33,11 @@ export function yesOrNo(text: string): boolean | null {
 }
 
 /** What he does at once, without asking the AI. */
-export function quickCommand(text: string): 'stop' | 'sleep' | null {
+export function quickCommand(text: string): 'stop' | 'sleep' | 'hide' | null {
   const words = plain(withoutName(text)).replace(/^(?:please|okay|ok|oh|no) (?=.)|(?: please| now| buddy)+$/g, '')
   if (/^(?:stop|stop it|stop that|stop talking|be quiet|quiet|shut up|never ?mind|forget it|cancel|cancel that|nothing|thats all|enough)$/.test(words)) return 'stop'
   if (/^(?:go to sleep|sleep|go to bed|good night|goodnight|take a nap)$/.test(words)) return 'sleep'
+  if (/^(?:hide|hide yourself|go away|go hide|leave|disappear|bye|bye bye|goodbye|see you|see you later)$/.test(words)) return 'hide'
   return null
 }
 

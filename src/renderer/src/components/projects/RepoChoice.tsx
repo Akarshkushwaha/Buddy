@@ -16,7 +16,7 @@ export async function addRepos(repos: FoundRepo[]): Promise<void> {
   if (failed.length > 0) toast(failed.join(' '), { tone: 'error' })
 }
 
-/** The Git folders inside the projects folder that are not in Buddy yet, to tick. */
+/** The Git folders in the projects folder, or that folder itself, that are not in Buddy yet, to tick. */
 export function RepoChoice(props: {
   picked: FoundRepo[]
   onPick: (repos: FoundRepo[]) => void
@@ -38,13 +38,19 @@ function Found({ root, picked, onPick, tickSince = Infinity }: Parameters<typeof
   const now = useNow()
   const { data: repos, error } = useQuery('projects.discover', [], [])
   useEffect(() => {
-    if (repos) onPick(repos.filter((repo) => repo.lastCommitAt !== null && repo.lastCommitAt > tickSince))
+    // Whoever chose the folder of one project wants that project.
+    const only = repos?.length === 1 && repos[0]!.path === root
+    if (repos) onPick(only ? repos : repos.filter((repo) => repo.lastCommitAt !== null && repo.lastCommitAt > tickSince))
     // Only when the list arrives; after that the ticks belong to the user.
   }, [repos])
   if (error) return <p className="mt-4 text-late">{error}</p>
   if (!repos) return <p className="mt-4 text-ink-2">Looking for Git folders in {root}</p>
   if (repos.length === 0) {
-    return <p className="mt-4 text-ink-2">No Git folders here that Buddy does not know yet.</p>
+    return (
+      <p className="mt-4 text-ink-2">
+        No new Git folders here. Choose another folder, or add a project without Git with “New project”.
+      </p>
+    )
   }
   return (
     <ul aria-label="Git folders" className="mt-3 divide-y divide-line border-y border-line">
