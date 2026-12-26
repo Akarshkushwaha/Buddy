@@ -24,6 +24,12 @@ export interface UpdateTools {
   every: (ms: number, work: () => void) => void
 }
 
+/** GitHub needs a few minutes to list a new release, so only a failed connection is blamed on the internet. */
+const whyNot = (error: Error) =>
+  /net::ERR_|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN/.test(error.message)
+    ? 'I could not look for a new version. Check your internet connection.'
+    : 'GitHub could not tell me the newest version. Try again in a few minutes.'
+
 /** Looks for a new version now and then. Nothing is downloaded or installed before the user says so. */
 export function createUpdates({ version, updater, changed, found, every }: UpdateTools) {
   let status: UpdateStatus = { version, state: updater ? 'unknown' : 'off', next: null, percent: 0, problem: null }
@@ -47,7 +53,7 @@ export function createUpdates({ version, updater, changed, found, every }: Updat
       if (!asked) found(next)
     } catch (error) {
       console.warn('[update] could not look for a new version:', (error as Error).message)
-      show(asked ? { state: before.next ? 'found' : 'unknown', problem: 'I could not look for a new version. Check your internet connection.' } : before)
+      show(asked ? { state: before.next ? 'found' : 'unknown', problem: whyNot(error as Error) } : before)
     }
   }
 

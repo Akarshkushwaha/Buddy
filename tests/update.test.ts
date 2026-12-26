@@ -76,6 +76,14 @@ test('being offline is only told to someone who asked', async () => {
   expect(updates.status().problem).toContain('internet connection')
 })
 
+test('an answer from GitHub that is no use is not blamed on the internet', async () => {
+  const { updates, updater } = setUp()
+  updater.checkForUpdates.mockRejectedValue(new Error('No published versions on GitHub'))
+  await updates.look()
+  expect(updates.status().problem).toContain('Try again in a few minutes')
+  expect(updates.status().problem).not.toContain('internet')
+})
+
 test('the newest version has nothing to install', async () => {
   const { updates, updater, log } = setUp({ available: false, version: '1.2.0' })
   await updates.look()
