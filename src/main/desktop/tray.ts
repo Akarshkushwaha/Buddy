@@ -11,6 +11,9 @@ interface Actions {
   dictate: () => void
   open: () => void
   showOrHide: () => void
+  /** A version that is ready to be installed. */
+  newVersion: () => string | null
+  update: () => void
 }
 
 /** Windows cuts longer tooltips off anyway. */
@@ -22,8 +25,10 @@ export function startTray(actions: Actions): void {
 
   const showMenu = () => {
     const { watchActivity } = getSettings()
+    const next = actions.newVersion()
     tray.setContextMenu(
       Menu.buildFromTemplate([
+        ...(next ? [{ label: `Update to version ${next}`, click: actions.update }, { type: 'separator' as const }] : []),
         { label: 'Talk to Buddy', click: actions.talk },
         { label: 'Type to him', click: actions.type },
         { label: 'Dictate', click: actions.dictate },
@@ -50,7 +55,7 @@ export function startTray(actions: Actions): void {
   showMenu()
   showTask()
   onChanged((topics) => {
-    if (topics.includes('settings')) showMenu()
+    if (topics.includes('settings') || topics.includes('update')) showMenu()
     if (topics.some((topic) => topic === 'tasks' || topic === 'plan')) showTask()
   })
   // The plan moves on by itself as time passes.

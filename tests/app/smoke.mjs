@@ -3,6 +3,7 @@
 //   BUDDY_EXE=dist/win-unpacked/Buddy.exe node tests/app/smoke.mjs        the same for the packaged app
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import electronPath from 'electron'
@@ -32,11 +33,24 @@ const picture = async (page, name, options) => {
   if (!slow) await page.screenshot({ path: `${output}/${name}.png`, ...options })
 }
 
+/** A page with a release that is not what it says it is, for the packaged app. */
+const releases = createServer((request, response) => {
+  const file = 'Buddy-Setup-99.0.0.exe'
+  if (request.url.startsWith('/latest.yml')) {
+    const sha512 = Buffer.alloc(64).toString('base64')
+    return response.end(`version: 99.0.0\nfiles:\n  - url: ${file}\n    sha512: ${sha512}\n    size: 9\npath: ${file}\nsha512: ${sha512}\nreleaseDate: '2026-01-01T00:00:00.000Z'\n`)
+  }
+  if (request.url === `/${file}`) return response.end('not Buddy')
+  response.writeHead(404).end()
+})
+await new Promise((resolve) => releases.listen(0, '127.0.0.1', resolve))
+releases.unref()
+
 async function start() {
   const app = await electron.launch({
     executablePath: packaged ?? electronPath,
     args,
-    env: { ...process.env, BUDDY_TEST: '1', BUDDY_DATA_DIR: data },
+    env: { ...process.env, BUDDY_TEST: '1', BUDDY_DATA_DIR: data, BUDDY_UPDATES: `http://127.0.0.1:${releases.address().port}/` },
   })
   const running = app.process()
   running.stderr.on('data', (data) => {
@@ -257,6 +271,19 @@ try {
       await sheet.getByRole('heading', { name: 'Settings', exact: true }).waitFor({ timeout: patience(5000) })
     }
     await town.keyboard.press('Escape')
+  })
+
+  await step(packaged ? 'he finds a new version and refuses it when it was tampered with' : 'only the installed app looks for updates', async () => {
+    const { state, version } = await buddy.call('update.status')
+    assert.match(version, /^\d+\.\d+\.\d+$/)
+    if (!packaged) return assert.equal(state, 'off')
+    await buddy.call('update.look')
+    const found = await buddy.call('update.status')
+    assert.equal(found.state, 'found')
+    assert.equal(found.next, '99.0.0')
+    await buddy.call('update.install')
+    await until('the refusal', async () => (await buddy.call('update.status')).problem !== null, 30)
+    assert.equal((await buddy.call('update.status')).state, 'found')
   })
 
   await step('a project folder is read with Git', async () => {

@@ -1,7 +1,7 @@
 {
   "name": "buddy",
   "productName": "Buddy",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "A small 3D character who lives on your desktop, listens to you and gets things done.",
   "author": "Akarsh Kushwaha",
@@ -16,7 +16,7 @@
     "test": "node scripts/test.mjs",
     "test:app": "electron-vite build && node tests/app/smoke.mjs",
     "preview": "vite --config tests/preview/vite.config.mts",
-    "dist": "npm run models && electron-vite build && electron-builder --win"
+    "dist": "npm run models && electron-vite build && electron-builder --win --publish never"
   },
   "dependencies": {
     "koffi": "^3.5.1",
@@ -41,6 +41,7 @@
     "chrono-node": "^2.10.3",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "electron-vite": "^6.0.0",
     "lucide-react": "^1.96.0",
     "openai": "^7.82.1",

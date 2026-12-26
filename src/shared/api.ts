@@ -27,6 +27,7 @@ import type {
   TaskPatch,
   TodayView,
   VoiceClip,
+  UpdateStatus,
 } from './types'
 
 /** Every call a window can make to the main process. Handlers live in src/main/handlers.ts and index.ts. */
@@ -133,6 +134,12 @@ export interface Api {
   /** Opens the town, at a project, a note or a page when given. */
   'town.open': (to?: Events['navigate']) => void
 
+  'update.status': () => UpdateStatus
+  /** Looks for a new version now. */
+  'update.look': () => void
+  /** Downloads the new version and restarts as it. */
+  'update.install': () => void
+
   'app.hotkeys': () => HotkeyStatus[]
   /** While the user presses keys for a new shortcut, the current ones must not fire. */
   'app.recordingKeys': (on: boolean) => void
@@ -156,6 +163,7 @@ export type Topic =
   | 'activity'
   | 'settings'
   | 'ai'
+  | 'update'
 
 /** Messages the main process pushes to windows. */
 export interface Events {

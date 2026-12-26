@@ -1,27 +1,29 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
+import electronUpdater from 'electron-updater'
 import { app, dialog, ipcMain, Menu, nativeTheme, type OpenDialogOptions, powerMonitor, safeStorage, session, shell } from 'electron'
 import { failed, started } from './errors'
 import type { ProviderId, VoiceClip } from '@shared/types'
 import { aiStatus, saveKey, say, sendChat, takeDown, transcribe } from './ai'
-import { onChanged } from './bus'
+import { changed, onChanged } from './bus'
 import type { Events } from '@shared/api'
 import { useComputer } from './computer'
 import { closeDb, openDb } from './db'
-import { addDictation } from './db/history'
+import { addDictation, firstTime } from './db/history'
 import { getProject } from './db/projects'
 import { getKey, getSettings, useCipher } from './db/settings'
 import { type Companion, createCompanion } from './desktop/companion'
 import { computer } from './desktop/computer'
 import { testing } from './desktop/env'
-import { stopAll } from './desktop/every'
+import { every, stopAll } from './desktop/every'
 import { applyHotkeys, hotkeyStatus, onEscape, suspendHotkeys } from './desktop/hotkeys'
 import { virtualKey } from './desktop/keys'
 import { notify } from './desktop/notify'
 import { copyText, pasteText } from './desktop/paste'
 import { type Notice, startScheduler } from './desktop/scheduler'
 import { startTray } from './desktop/tray'
+import { createUpdates, type Updater } from './desktop/update'
 import { startWatcher } from './desktop/watcher'
 import { openWeb } from './desktop/web'
 import { foreground, isKeyDown } from './desktop/win32'
@@ -118,6 +120,31 @@ function visitTown(to: Events['navigate'] | undefined = subject): void {
   if (town) companion.enterTown({ x: town.x + town.width / 2, y: town.y + town.height / 2 })
 }
 
+/** Only the installed app has something to update. A test brings its own page with releases. */
+function updater(): Updater | null {
+  const releases = process.env.BUDDY_UPDATES
+  if (!app.isPackaged || (testing && !releases)) return null
+  const { autoUpdater } = electronUpdater
+  if (testing && releases) autoUpdater.setFeedURL({ provider: 'generic', url: releases })
+  return autoUpdater
+}
+
+const updates = createUpdates({
+  version: app.getVersion(),
+  updater: updater(),
+  changed: () => changed('update'),
+  every,
+  found: (version) => {
+    if (!met() || !firstTime(`update:${version}`)) return
+    tellUser({
+      title: 'There is a new Buddy',
+      body: `Version ${version} is ready. Update in Settings or from the tray.`,
+      says: 'There is a new version of me. You can update me in Settings, with one click.',
+      open: { view: 'settings' },
+    })
+  },
+})
+
 /** During development keys may sit in .env.local; the app itself only uses the encrypted store. */
 function importKeys(): void {
   const file = join(app.getAppPath(), '.env.local')
@@ -189,6 +216,10 @@ const desktopHandlers: Handlers<DesktopCall> = {
   'town.open': visitTown,
   'dictation.toggle': conversation.dictation.toggle,
   'projects.openFolder': openFolder,
+  'update.status': updates.status,
+  'update.look': updates.look,
+  // It takes minutes, and the page follows it through the status.
+  'update.install': () => void updates.install(),
   'app.hotkeys': hotkeyStatus,
   'app.recordingKeys': suspendHotkeys,
   'app.pickFolder': pickFolder,
@@ -279,6 +310,8 @@ async function start(): Promise<void> {
       dictate: () => conversation.dictation.toggle(),
       open: () => visitTown(),
       showOrHide: () => companion.showOrHide(),
+      newVersion: () => (updates.status().state === 'found' ? updates.status().next : null),
+      update: () => void updates.install(),
     })
   }
   app.on('second-instance', () => visitTown())

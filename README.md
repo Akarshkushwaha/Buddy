@@ -45,7 +45,11 @@ voice on your computer take over.
 
 ## Install
 
-You need Windows 10 or 11, [Node.js 24](https://nodejs.org) and Git.
+Download **Buddy-Setup** from the [latest release](https://github.com/Akarshkushwaha/Buddy/releases/latest) and open it. You need Windows 10
+or 11. The installer is not signed, so Windows may show a warning first: choose "More info" and then "Run anyway". He tells you when there is
+a new version, and installs it when you click "Update now".
+
+To build it yourself you need [Node.js 24](https://nodejs.org) and Git:
 
 ```bash
 git clone https://github.com/Akarshkushwaha/Buddy.git
@@ -79,6 +83,8 @@ notes, projects and reminders, but you cannot talk to him.
 - **Activity.** Buddy records which app is in front and its window title. The titles never leave your computer; the assistant is told
   only the minutes per app and project. You can pause this from the tray, ignore certain apps, or delete the history.
 - API keys are encrypted with Windows' own key storage.
+
+- **Updates.** Buddy asks GitHub a few times a day whether there is a new version.
 
 Reminders only work while the computer is on.
 

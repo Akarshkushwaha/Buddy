@@ -35,6 +35,9 @@ const desktop: Handlers<DesktopCall> = {
   },
   'dictation.toggle': () => {},
   'projects.openFolder': () => {},
+  'update.status': () => ({ version: '1.2.0', state: 'found', next: '1.3.0', percent: 0, problem: null }),
+  'update.look': () => {},
+  'update.install': () => {},
   'app.hotkeys': () => [
     { id: 'dictate', accelerator: 'Ctrl+Alt+D', registered: true },
     { id: 'talk', accelerator: 'Ctrl+Alt+J', registered: true },

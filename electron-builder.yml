@@ -25,6 +25,12 @@ win:
     - target: nsis
       arch: x64
 nsis:
+  # Without spaces, because GitHub renames files that have them and then the app does not find its update.
+  artifactName: Buddy-Setup-${version}.${ext}
   oneClick: true
   perMachine: false
-publish: null
+# Where the installed app looks for a new version. .github/workflows/release.yml puts it there.
+publish:
+  provider: github
+  owner: Akarshkushwaha
+  repo: Buddy

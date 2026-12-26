@@ -258,6 +258,17 @@ export interface AiStatus {
   speech: boolean
 }
 
+export interface UpdateStatus {
+  /** The version that is running. */
+  version: string
+  state: 'off' | 'unknown' | 'looking' | 'latest' | 'found' | 'loading' | 'installing'
+  /** A newer version, once there is one. */
+  next: string | null
+  /** How much of it has been downloaded, 0 to 100. */
+  percent: number
+  problem: string | null
+}
+
 // ── Buddy himself ────────────────────────────────────────────────────────
 
 /** What Buddy is doing. It decides his pose, his face and his sounds. */

@@ -9,6 +9,7 @@ import { type SettingsPage, settingsPage } from '../components/settings/pages'
 import { PrivacyPage } from '../components/settings/PrivacyPage'
 import { providers } from '../components/settings/ProviderKey'
 import { TalkPage } from '../components/settings/TalkPage'
+import { UpdateNews } from '../components/settings/Update'
 import { readable } from '../components/settings/hotkeys'
 import { Page } from '../components/sheet/Sheet'
 import { useQuery } from '../lib/api'
@@ -26,7 +27,7 @@ const entries: Entry[] = [
     id: 'talk',
     label: 'Talking to him',
     now: ({ wakeWord, voice, talkHotkey }) =>
-      `${wakeWord ? 'Comes when you say “Hey Buddy”' : `Waits for ${readable(talkHotkey)} or a click`}, speaks with ${voice === 'buddy' ? 'his own' : 'the Windows'} voice`,
+      `${wakeWord ? 'Comes when you say “Hey Buddy”' : `Waits for ${readable(talkHotkey)} or a click`}, speaks with ${{ sarvam: 'his Sarvam', buddy: 'his own', windows: 'the Windows' }[voice]} voice`,
     Content: TalkPage,
   },
   {
@@ -99,6 +100,7 @@ export function SettingsView() {
   }
   return (
     <Page title="Settings">
+      <UpdateNews />
       <ul>
         {entries.map(({ id, label, now }) => (
           <li key={id}>

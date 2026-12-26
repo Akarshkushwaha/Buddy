@@ -8,6 +8,7 @@ import { Hours } from './Hours'
 import { ProjectsFolder } from './ProjectsFolder'
 import { saveSettings } from './save'
 import { SettingRow } from './SettingRow'
+import { Update } from './Update'
 
 export function YouPage({ settings }: { settings: Settings }) {
   const name = useDraft(settings.name, (text) => saveSettings({ name: text }))
@@ -57,6 +58,7 @@ export function ShortcutsPage({ settings }: { settings: Settings }) {
 
 export const ComputerPage = ({ settings }: { settings: Settings }) => (
   <>
+    <Update />
     <Switch
       label="Be there when Windows starts"
       hint="So that he, your reminders and the shortcuts are always around."

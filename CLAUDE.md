@@ -31,7 +31,8 @@ Start tests through `npm test`, not `npx vitest`: VS Code's lower-case drive let
 - `src/main/voice` owns what Buddy is doing (`BuddyState`): it hears, asks, answers and stops. Speech runs in a process of its own.
 - `src/main/hands` lets him use other apps. The AI proposes steps; `rules.ts` alone decides which are done, asked about or refused.
 - `src/main/desktop` has windows, shortcuts, dictation, activity tracking and notifications. `legs.ts` decides where he walks and climbs,
-  `companion.ts` moves his window. Repeating work goes through `every.ts`, so that it ends when Buddy quits.
+  `companion.ts` moves his window. `update.ts` updates the installed app: raise the version in
+  `package.json` and push the tag `v<version>`, and `release.yml` builds and publishes it. Repeating work goes through `every.ts`, so that it ends when Buddy quits.
 - `src/renderer` has two pages: `buddy.html` (him and his bubble, in `companion/`) and `index.html` (the town with sheets over it).
   His body is in `buddy/`, the town in `town/`, his microphone and speaker in `voice/`. Shared pieces are in `components/ui.tsx`,
   colours and type in `styles.css`. The light of every hour comes from `src/shared/grade.ts`.
