@@ -9,6 +9,7 @@ on:
 jobs:
   validate:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,11 +17,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - uses: actions/cache@v4
-        with:
-          path: models
-          key: models-${{ hashFiles('scripts/models.mjs') }}
-      - run: npm run models
+      # Without `npm run models`: the tests play no sound, and making his voice keeps these computers too busy for the rest.
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:app

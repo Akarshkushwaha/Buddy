@@ -13,13 +13,19 @@ const packaged = process.env.BUDDY_EXE
 const data = mkdtempSync(join(tmpdir(), 'buddy-test-'))
 mkdirSync(output, { recursive: true })
 const problems = []
-/** Without a graphics card, painting the 3D scenes takes seconds. There everything runs but the painting, and no pictures are taken. */
+/** Without a graphics card, the 3D scenes block their window for minutes. There everything runs but the painting, and no pictures are taken. */
 const slow = Boolean(process.env.CI)
+// Windows' own substitute for a graphics card can take minutes to prepare a scene.
+const args = [...(slow ? ['--disable-gpu', '--enable-unsafe-swiftshader'] : []), ...(packaged ? [] : ['.'])]
 /** How long something may take, in milliseconds on a normal computer. */
 const patience = (ms) => (slow ? ms * 4 : ms)
 const paintNothing = () => {
-  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
-    WebGL2RenderingContext.prototype[name] = () => {}
+  const gl = WebGL2RenderingContext.prototype
+  const skipped = ['compileShader', 'linkProgram', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']
+  for (const name of skipped) gl[name] = () => {}
+  const ask = gl.getProgramParameter
+  gl.getProgramParameter = function (program, what) {
+    return what === gl.LINK_STATUS || ask.call(this, program, what)
   }
 }
 const picture = async (page, name, options) => {
@@ -29,7 +35,7 @@ const picture = async (page, name, options) => {
 async function start() {
   const app = await electron.launch({
     executablePath: packaged ?? electronPath,
-    args: packaged ? [] : ['.'],
+    args,
     env: { ...process.env, BUDDY_TEST: '1', BUDDY_DATA_DIR: data },
   })
   const running = app.process()
@@ -49,6 +55,7 @@ async function start() {
       }
     }
   }
+  app.context().setDefaultTimeout(patience(30_000))
   if (slow) await app.context().addInitScript(paintNothing)
   const body = await opened('/buddy.html')
   if (slow) await body.evaluate(paintNothing)
@@ -70,7 +77,12 @@ async function start() {
 }
 
 const step = async (name, work) => {
-  await work()
+  try {
+    await work()
+  } catch (error) {
+    console.error(`failed: ${name}\nerrors in the app: ${problems.join('\n') || 'none'}`)
+    throw error
+  }
   console.log('ok ', name)
 }
 
@@ -295,24 +307,31 @@ try {
     assert.equal(await seen(), true, 'he stays')
   })
 
-  /** He jumps down onto the taskbar when he comes back. */
-  const inTheAir = async () => {
+  /** He jumps down onto the taskbar when he comes back. The jump is short, so the app itself acts in the middle of it. */
+  const inTheAir = async (what) => {
     await buddy.call('settings.set', { onboarded: false })
     await until('Buddy to go', async () => !(await buddy.call('buddy.pose')).visible)
-    await buddy.call('settings.set', { onboarded: true })
-    await until('Buddy to jump', async () => {
-      const { visible, still } = await buddy.call('buddy.pose')
-      return visible && !still
-    })
+    await buddy.app.evaluate(({ app, BrowserWindow }, what) => {
+      const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().includes('/buddy.html'))
+      const contents = window.webContents
+      const send = contents.send.bind(contents)
+      globalThis.jumped = false
+      contents.send = (event, pose) => {
+        send(event, pose)
+        if (event !== 'pose' || !pose.visible || pose.still || globalThis.jumped) return
+        globalThis.jumped = true
+        setTimeout(() => (what === 'quit' ? app.quit() : window.destroy()), 50)
+      }
+    }, what)
+    // The answer may get lost when the app is gone before it.
+    await buddy.call('settings.set', { onboarded: true }).catch(() => {})
   }
 
   await step('his window can be destroyed while he moves', async () => {
     // With a second window the app does not quit by itself.
     await buddy.town()
-    await inTheAir()
-    await buddy.app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().includes('/buddy.html')).destroy()
-    })
+    await inTheAir('destroy')
+    await until('Buddy to jump', () => buddy.app.evaluate(() => globalThis.jumped))
     // Long enough for everything that looks after him to come round again.
     await new Promise((resolve) => setTimeout(resolve, 2500))
     assert.equal(buddy.running.exitCode, null, 'the app is still running')
@@ -322,8 +341,8 @@ try {
 
   await step('quitting while he moves leaves no error', async () => {
     buddy = await start()
-    await inTheAir()
-    await buddy.app.close()
+    await inTheAir('quit')
+    await until('the app to end', () => buddy.running.exitCode !== null)
     assert.equal(await buddy.ended, 0)
   })
 
