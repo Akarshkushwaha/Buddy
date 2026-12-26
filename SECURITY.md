@@ -9,7 +9,6 @@ Only the latest version on the `main` branch is actively supported with security
 | Version | Supported |
 | ------- | --------- |
 | 1.x     | Yes       |
-| 0.x (the old web app) | No |
 
 ## Reporting a Vulnerability
 
