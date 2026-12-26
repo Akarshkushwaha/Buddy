@@ -48,8 +48,8 @@ voice on your computer take over.
 You need Windows 10 or 11, [Node.js 24](https://nodejs.org) and Git.
 
 ```bash
-git clone https://github.com/Akarshkushwaha/Recon.git
-cd Recon
+git clone https://github.com/Akarshkushwaha/Buddy.git
+cd Buddy
 npm install
 npm run dist
 ```
@@ -86,7 +86,7 @@ Reminders only work while the computer is on.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers setup and checks, and [CLAUDE.md](CLAUDE.md) explains how the code is laid out.
 
-The earlier version, a web dashboard for team Git activity called Recon, is in the history up to commit `3208e9a`.
+Buddy replaced an earlier project of mine, a web dashboard for team Git activity called Recon. None of its code is used here.
 
 ## License
 

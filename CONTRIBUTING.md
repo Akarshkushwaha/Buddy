@@ -7,8 +7,8 @@ Bug reports, ideas and pull requests are welcome. Please follow the [Code of Con
 You need Windows 10 or 11, Node.js 24 and Git.
 
 ```bash
-git clone https://github.com/Akarshkushwaha/Recon.git
-cd Recon
+git clone https://github.com/Akarshkushwaha/Buddy.git
+cd Buddy
 npm install
 npm run models
 npm run dev
