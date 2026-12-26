@@ -394,6 +394,8 @@ export interface Settings {
   speakReplies: boolean
   /** 'sarvam' speaks Indian languages and needs its key. 'buddy' is made on this computer. 'windows' is the one Windows has. */
   voice: 'sarvam' | 'buddy' | 'windows'
+  /** Which of Sarvam's voices he has. */
+  sarvamVoice: 'nupur' | 'chhavi'
   /** Listen for "Hey Buddy". The sound stays on this computer until he hears his name. */
   wakeWord: boolean
   /** May look at the window in front and use the mouse and keyboard in it. Sends what the window shows to the AI. */

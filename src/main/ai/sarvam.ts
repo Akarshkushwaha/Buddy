@@ -1,4 +1,5 @@
 import { languageOf } from '@shared/languages'
+import type { Settings } from '@shared/types'
 import { fromWav, toWav, wavPieces } from '@shared/wav'
 import { getSettings } from '../db/settings'
 import { polish } from '../voice/wav'
@@ -16,20 +17,13 @@ const LONGEST = 29
 const SPEAK_TIMEOUT = 8000
 const LONGEST_NAME = 64
 
-/** A young, friendly man's voice in every language he speaks. */
-const SPEAKER: Record<string, string> = {
-  en: 'shubh_enhi_companion',
-  hi: 'shubh_enhi_companion',
-  bn: 'arnab_bn_conversation',
-  gu: 'bhavik_gu_conversation',
-  kn: 'chetan_kn_conversation',
-  ml: 'midhun_ml_companion',
-  mr: 'nilesh_mr_conversation',
-  od: 'niranjan_or_companion',
-  pa: 'anand_pa_conversation',
-  ta: 'vijay_ta_narration',
-  te: 'charan_te_companion',
+/** Children's voices. Both were tested in all eleven languages, so he sounds the same in each of them. */
+const SPEAKER: Record<Settings['sarvamVoice'], string> = {
+  nupur: 'nupur_en_kids',
+  chhavi: 'chhavi_hi_kids',
 }
+/** A little quicker than they read by themselves. */
+const PACE = 1.05
 
 async function post<T>(model: string, path: string, body: FormData | object, timeout?: number): Promise<T> {
   try {
@@ -82,15 +76,16 @@ export async function dictate(audio: Uint8Array, names: string[]): Promise<{ raw
 
 /** Says one or two sentences. */
 export async function say(text: string): Promise<Uint8Array> {
-  const language = languageOf(text, getSettings().speechLanguage)
+  const { speechLanguage, sarvamVoice } = getSettings()
   const { audios } = await post<{ audios?: string[] }>(
     SPEAK,
     '/text-to-speech',
     {
       text,
-      language_code: `${language}-IN`,
+      language_code: `${languageOf(text, speechLanguage)}-IN`,
       model: SPEAK,
-      speaker: SPEAKER[language],
+      speaker: SPEAKER[sarvamVoice],
+      pace: PACE,
       speech_sample_rate: 24_000,
       output_audio_codec: 'wav',
       // Reads numbers, dates and English words the way people say them.

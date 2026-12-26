@@ -27,6 +27,7 @@ export const defaultSettings: Settings = {
   speechLanguage: 'en',
   speakReplies: false,
   voice: 'buddy',
+  sarvamVoice: 'nupur',
   wakeWord: false,
   useScreen: false,
   openAtLogin: false,

@@ -36,7 +36,7 @@ your day, keeps track of your projects, takes notes, reminds you, and can work i
 | --- | --- | --- |
 | **Saaras v4** | His ears: everything you say to him, with your project names as key terms | [`sarvam.ts`](src/main/ai/sarvam.ts) |
 | **Sarvam 105B** | His brain: understands the request, uses the tools that change tasks, plans, notes and apps, and answers | [`providers.ts`](src/main/ai/providers.ts) |
-| **Bulbul v4 Flash** | His voice, with a speaker for each language | [`sarvam.ts`](src/main/ai/sarvam.ts) |
+| **Bulbul v4 Flash** | His voice: a child's, the same one in all eleven languages, with a second to choose from | [`sarvam.ts`](src/main/ai/sarvam.ts) |
 | **Dictate** | Typing by voice in any app: drops the "um"s, and when you correct yourself keeps only the correction | [`sarvam.ts`](src/main/ai/sarvam.ts) |
 
 What you say goes from the microphone to Saaras and then to Sarvam 105B, which can use several tools in turn. Bulbul speaks the answer in

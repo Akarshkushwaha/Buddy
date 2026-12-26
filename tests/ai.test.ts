@@ -734,6 +734,16 @@ describe('with a Sarvam key', () => {
     expect(sent[0]).toMatchObject({ path: '/text-to-speech', body: { text, language_code: language, model: 'bulbul:v4-flash' } })
   })
 
+  it('has the same voice in every language, and the one that was chosen', async () => {
+    const clip = json({ audios: [Buffer.from(toWav(new Float32Array(RATE).fill(0.3), RATE)).toString('base64')] })
+    replies.sarvam = [clip, clip.clone(), clip.clone()]
+    await say('Hello.')
+    await say('வணக்கம்.')
+    saveSettings({ sarvamVoice: 'chhavi' })
+    await say('Hello.')
+    expect(sent.map(({ body }) => body.speaker)).toEqual(['nupur_en_kids', 'nupur_en_kids', 'chhavi_hi_kids'])
+  })
+
   it.each([['no sound', []], ['something that is no WAV', ['AAAA']], ['silence', [Buffer.from(toWav(new Float32Array(RATE), RATE)).toString('base64')]]])(
     'does not pass on %s as his voice',
     async (_, audios) => {

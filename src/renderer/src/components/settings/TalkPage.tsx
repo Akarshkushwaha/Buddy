@@ -75,10 +75,11 @@ export const WakeWordSwitch = ({ settings }: { settings: Settings }) => (
   />
 )
 
-const voices: { id: Settings['voice']; label: string; hint: string }[] = [
-  { id: 'sarvam', label: 'His Sarvam voice', hint: 'Speaks Hindi, Hinglish and nine more languages. Uses a little credit for every sentence.' },
-  { id: 'buddy', label: 'The one on this computer', hint: 'English and Hindi. Works without the internet.' },
-  { id: 'windows', label: 'The Windows voice', hint: 'Plain, and easier on a slow computer.' },
+const voices: { voice: Settings['voice']; sarvamVoice?: Settings['sarvamVoice']; label: string; hint: string }[] = [
+  { voice: 'sarvam', sarvamVoice: 'nupur', label: 'Cute and clear', hint: 'From Sarvam. Speaks eleven languages, and uses a little credit for every sentence.' },
+  { voice: 'sarvam', sarvamVoice: 'chhavi', label: 'Cute and bright', hint: 'From Sarvam too, a little livelier.' },
+  { voice: 'buddy', label: 'The one on this computer', hint: 'English and Hindi. Works without the internet.' },
+  { voice: 'windows', label: 'The Windows voice', hint: 'Plain, and easier on a slow computer.' },
 ]
 
 function Voices({ settings, sarvam }: { settings: Settings; sarvam: boolean }) {
@@ -100,16 +101,16 @@ function Voices({ settings, sarvam }: { settings: Settings; sarvam: boolean }) {
   })
   return (
     <fieldset aria-label="His voice">
-      {voices.map(({ id, label, hint }) => (
-        <label key={id} className="flex gap-3 py-2">
+      {voices.map(({ voice, sarvamVoice = settings.sarvamVoice, label, hint }) => (
+        <label key={label} className="flex gap-3 py-2">
           <input
             type="radio"
             name="voice"
-            checked={settings.voice === id}
-            disabled={id === 'sarvam' && !sarvam}
+            checked={settings.voice === voice && settings.sarvamVoice === sarvamVoice}
+            disabled={voice === 'sarvam' && !sarvam}
             onChange={() => {
               setProblem(null)
-              void saveSettings({ voice: id })
+              void saveSettings({ voice, sarvamVoice })
             }}
             className="mt-0.5 size-4.5 shrink-0 accent-accent"
           />
@@ -117,7 +118,7 @@ function Voices({ settings, sarvam }: { settings: Settings; sarvam: boolean }) {
             <span className="font-semibold">{label}</span>
             <span className="block text-sm text-ink-2">
               {hint}
-              {id === 'sarvam' && !sarvam && ' Needs a Sarvam key.'}
+              {voice === 'sarvam' && !sarvam && ' Needs a Sarvam key.'}
             </span>
           </span>
         </label>
