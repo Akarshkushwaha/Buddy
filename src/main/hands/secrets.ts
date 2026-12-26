@@ -3,7 +3,7 @@ import type { Control } from './types'
 // Which fields hold passwords, codes and payment details. The helper process uses this too, so what is in them is not even read.
 
 /** Matches whole words, in any language. */
-export const words = (...list: string[]) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'iu')
+export const words = (...list: string[]) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{M}\\p{N}])`, 'iu')
 
 /** What a control is called, or the text right before it when it has no name of its own. */
 export function labelOf(control: Control, { controls }: { controls: Control[] }): string {

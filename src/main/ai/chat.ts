@@ -31,6 +31,8 @@ const SPOKEN = `You are talking with the user out loud, face to face:
 - Their words come from speech recognition. A name that makes no sense is probably a project or task below that sounds like it.
 Examples: "Done, the invoice is in for Friday. The refund bug is still first, so maybe start there." "Told Sam. You have about nine minutes to be ten minutes late."`
 
+const LANGUAGE = `Answer in the language of the user's last message, whatever was spoken before. Hindi mixed with English gets the same everyday mix back, never formal Hindi. Marathi gets Marathi, not Hindi. Write Indian words in their own letters and English words in English letters: "आज सिर्फ two things बची हैं". Keep the titles of tasks and projects as they are.`
+
 const rules = (computer: boolean) => `Acting:
 - When the user wants something added, changed, planned, noted or remembered, do it with the tools now, everything in one call where you can. Ask first only if you cannot act without the answer.
 - When the user mentions having finished, started or given up something on their list, update that task first, then do the rest, such as planning.
@@ -141,7 +143,7 @@ export async function sendChat(text: string, options: ChatOptions = {}): Promise
       }
       const computer = getComputer() !== null
       const reply = converse(model, {
-        system: `You are Buddy, a small person who lives on the desktop of a software developer with too much to do. You keep track of everything for them, do things for them, and make the next step obvious.\n\n${options.spoken ? SPOKEN : WRITTEN}\n\n${rules(computer)}\n\n${snapshot(now)}`,
+        system: `You are Buddy, a small person who lives on the desktop of a software developer with too much to do. You keep track of everything for them, do things for them, and make the next step obvious.\n\n${options.spoken ? SPOKEN : WRITTEN}\n\n${LANGUAGE}\n\n${rules(computer)}\n\n${snapshot(now)}`,
         messages,
         tools: toolSpecs(),
         effort: 'medium',

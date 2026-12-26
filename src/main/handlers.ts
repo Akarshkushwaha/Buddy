@@ -1,5 +1,5 @@
 import type { Api } from '@shared/api'
-import { aiStatus, capture, draftTasks, sendChat, testProvider, transcribe, undoCapture } from './ai'
+import { aiStatus, capture, draftTasks, saveKey, sendChat, testProvider, transcribe, undoCapture } from './ai'
 import {
   activityDay,
   clearActivity,
@@ -19,7 +19,7 @@ import {
   saveNote,
 } from './db/notes'
 import { createProject, listOverviews, listProjects, removeProject, updateProject } from './db/projects'
-import { getSettings, saveSettings, setKey } from './db/settings'
+import { getSettings, saveSettings } from './db/settings'
 import { createTask, listTasks, moveUnfinished, removeTask, updateTask } from './db/tasks'
 import { discoverRepos, scanAll } from './git'
 import { parseLine } from './parse'
@@ -117,7 +117,7 @@ export const dataHandlers: Handlers<Exclude<keyof Api, DesktopCall>> = {
 
   'ai.status': aiStatus,
   'ai.setKey': (provider, key) => {
-    setKey(provider, key)
+    saveKey(provider, key)
     return aiStatus()
   },
   'ai.test': testProvider,

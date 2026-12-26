@@ -23,8 +23,8 @@ export interface Recording {
 export interface DictationTools {
   foreground: () => Target | null
   isKeyDown: (vk: number) => boolean
-  /** Gives the words back as they are when they cannot be improved. */
-  cleanUp: (raw: string) => Promise<string>
+  /** What was said, and what is to be typed: the same words when they cannot be improved. */
+  takeDown: (audio: Uint8Array, mime: string) => Promise<{ raw: string; text: string }>
   save: (entry: Omit<Dictation, 'id'>) => void
   paste: (text: string) => Promise<void>
   copy: (text: string) => Promise<void>
@@ -41,7 +41,6 @@ export interface DictationHost {
   finish: () => void
   forget: () => void
   show: (activity: BuddyActivity, says: string | null) => void
-  transcribe: (audio: Uint8Array, mime: string) => Promise<string>
 }
 
 /** From the shortcut to the finished text. */
@@ -128,11 +127,11 @@ export function createDictation(tools: DictationTools & DictationHost) {
     if (!recording || recording.seconds < SHORTEST_SECONDS) return fail('I heard nothing.')
     tools.show('working', null)
     try {
-      const raw = (await tools.transcribe(recording.audio, recording.mime)).trim()
+      const taken = await tools.takeDown(recording.audio, recording.mime)
       if (session !== mine) return
+      const raw = taken.raw.trim()
       if (!raw) return fail('I heard nothing.')
-      const text = await tools.cleanUp(raw)
-      if (session !== mine) return
+      const text = taken.text.trim() || raw
       const inFront = mine.target !== null && tools.foreground()?.handle === mine.target.handle
       tools.save({ raw, text, app: inFront ? mine.target!.app : null, seconds: recording.seconds, createdAt: Date.now() })
       const typed = inFront && (await paste(text))

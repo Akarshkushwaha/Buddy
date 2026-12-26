@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { quickCommand, unfinished, withoutName, yesOrNo } from '../src/main/voice/answers'
 import { createEars, type Senses } from '../src/main/voice/ears'
 import type { Heard, Listening } from '../src/main/voice/engine'
+import { createSpeaker } from '../src/main/voice/speaker'
 import { type ChatOptions, type ConversationTools, createConversation, inHisWords } from '../src/main/voice'
 
 vi.mock('electron', () => ({ app: {}, utilityProcess: {} }))
@@ -26,7 +27,7 @@ function buddy(overrides: Partial<ConversationTools> = {}) {
   const log: string[] = []
   const chats: { text: string; options: ChatOptions; reply: (text: string) => void; fail: (error: Error) => void }[] = []
   const world = { words: '', escape: null as (() => void) | null, mic: false, listening: null as Listening | null }
-  const settings = { voice: 'buddy' as const, wakeWord: true }
+  const settings = { wakeWord: true }
   let tell: (heard: Heard) => void = () => {}
   const talk = createConversation({
     engine: {
@@ -39,6 +40,7 @@ function buddy(overrides: Partial<ConversationTools> = {}) {
       speak: async () => new Uint8Array(1),
       onHeard: (listener) => void (tell = listener),
     },
+    speak: async () => new Uint8Array(1),
     show: (state) => void states.push(state),
     send: (event, payload) => {
       if (event === 'voiceClip') clips.push(payload as VoiceClip)
@@ -58,7 +60,7 @@ function buddy(overrides: Partial<ConversationTools> = {}) {
     dictation: {
       foreground: () => null,
       isKeyDown: () => false,
-      cleanUp: async (raw) => raw,
+      takeDown: async () => ({ raw: world.words, text: world.words }),
       save: () => {},
       paste: async () => {},
       copy: async (text) => void log.push(`copy ${text}`),
@@ -420,12 +422,17 @@ test.each([
   ['Buddy.', ''],
   ['Okay, Buddy! Open Word', 'Open Word'],
   ['Tell my buddy Sam', 'Tell my buddy Sam'],
+  ['हे बडी, कल क्या है?', 'कल क्या है?'],
+  ['Hey Buddy, मेरा plan बताओ', 'मेरा plan बताओ'],
   ['A budget for May', 'A budget for May'],
 ])('takes his name off "%s"', (said, rest) => expect(withoutName(said)).toBe(rest))
 
 test.each([
   ['yes', true], ['Yeah go ahead', true], ['Sure, send it.', true], ['No problem, do it', true], ['Okay', true],
   ['no', false], ['no wait', false], ["Don't", false], ['Yes. No, wait!', false], ['cancel that', false],
+  ['हाँ', true], ['Haan, bhej do', true], ['जी, भेज दो।', true], ['ठीक है', true], ['हो', true], ['ஆமாம்', true], ['হ্যাঁ', true], ['అవును', true],
+  ['नहीं', false], ['हाँ... नहीं, रुको', false], ['मत भेजो', false], ['வேண்டாம்', false], ['না', false], ['ਨਹੀਂ', false], ['ಬೇಡ', false],
+  ['हाँ, लेकिन title बदलो', null], ['ठीक है क्या?', null], ['हो गया क्या', null], ['कल भेजना', null],
   ['Yes, but change the title', null], ['send it after lunch', null], ['hmm', null], ['', null],
 ])('"%s" as an answer', (said, yes) => expect(yesOrNo(said)).toBe(yes))
 
@@ -433,8 +440,46 @@ test('commands and unfinished sentences', () => {
   expect(quickCommand('Stop the timer for Ledgerline')).toBeNull()
   expect(quickCommand('Okay, stop talking now.')).toBe('stop')
   expect(quickCommand('Hide the refund task')).toBeNull()
+  expect(quickCommand('रुको')).toBe('stop')
+  expect(quickCommand('बस, अब')).toBe('stop')
+  expect(quickCommand('सो जाओ।')).toBe('sleep')
+  expect(quickCommand('Buddy, chale jao')).toBe('hide')
+  expect(quickCommand('invoice वाला काम बंद करो')).toBeNull()
+  expect(unfinished('दूध और')).toBe(true)
+  expect(unfinished('दूध जोड़ दो।')).toBe(false)
   expect(unfinished('Add milk and...')).toBe(true)
   expect(unfinished('Add milk.')).toBe(false)
   expect(inHisWords(new Error('Voice needs a Groq key. Add one in Settings.'))).toBe('Voice needs a Groq key.')
   expect(inHisWords(new Error('{"code":1}'))).toBe('Something went wrong. Try that again.')
+})
+
+describe('whose voice he has', () => {
+  const sound = (name: string) => new TextEncoder().encode(name)
+  const setUp = (voice: 'sarvam' | 'buddy' | 'windows') => {
+    const sarvam = vi.fn(async (_: string) => sound('sarvam'))
+    const own = vi.fn(async (_: string): Promise<Uint8Array | null> => sound('own'))
+    const speak = createSpeaker({ voice: () => voice, sarvam, own })
+    return { sarvam, own, speak: async (text: string) => new TextDecoder().decode((await speak(text)) ?? sound('windows')) }
+  }
+
+  test('the chosen one', async () => {
+    expect(await setUp('sarvam').speak('Hi.')).toBe('sarvam')
+    expect(await setUp('buddy').speak('Hi.')).toBe('own')
+    expect(await setUp('windows').speak('Hi.')).toBe('windows')
+  })
+
+  test('without Sarvam the one on this computer goes on, and Sarvam gets another chance later', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { sarvam, own, speak } = setUp('sarvam')
+    sarvam.mockRejectedValueOnce(new Error('offline'))
+    expect([await speak('One.'), await speak('Two.')]).toEqual(['own', 'own'])
+    expect(sarvam).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(61_000)
+    expect(await speak('Three.')).toBe('sarvam')
+    own.mockRejectedValueOnce(new Error('no model'))
+    sarvam.mockRejectedValueOnce(new Error('offline'))
+    expect(await speak('Four.')).toBe('windows')
+    vi.useRealTimers()
+  })
 })

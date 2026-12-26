@@ -237,8 +237,9 @@ function KeyAnswer({ next }: { next: () => void }) {
       }}
     >
       <p className="mb-3 text-ink-2">
-        Groq gives you one for free: <WebLink url={providers[0]!.keyPage}>open console.groq.com</WebLink>, sign in, create a key and
-        paste it here. A Gemini or Claude key works too.
+        With one from Sarvam I hear and speak Hindi, Hinglish and nine more languages:{' '}
+        <WebLink url={providers[0]!.keyPage}>open indus.sarvam.ai</WebLink>, sign in, create a key and paste it here. A Groq, Gemini or
+        Claude key works too.
       </p>
       <div className="flex gap-2">
         <TextInput
@@ -246,7 +247,7 @@ function KeyAnswer({ next }: { next: () => void }) {
           type="password"
           autoFocus
           autoComplete="off"
-          placeholder="gsk_..."
+          placeholder="Paste it here"
           value={key}
           onChange={(event) => setKey(event.target.value)}
           className="h-11! min-w-0"

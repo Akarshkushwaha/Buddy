@@ -46,8 +46,8 @@ function lineOf(control: Control, secret: boolean): string {
 function* candidates(look: Look, goal: string): Generator<{ control: Control; line: string; weight: number }> {
   const { controls } = look
   const secrets = new Set(controls.filter((control) => isSecret(control, look)).map(({ id }) => id))
-  const wanted = new Set(goal.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu))
-  const shares = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).some((word) => wanted.has(word))
+  const wanted = new Set(goal.toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu))
+  const shares = (text: string) => (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []).some((word) => wanted.has(word))
   let before = ''
   for (const control of controls) {
     const { name, rect, role } = control

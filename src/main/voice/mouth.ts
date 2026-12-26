@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 import sherpa from 'sherpa-onnx-node'
-import { polish, toWav } from './wav'
+import { languageOf } from '@shared/languages'
+import { toWav } from '@shared/wav'
+import { polish } from './wav'
 
 /**
  * Which of the model's ten voices he has. 0 to 4 are higher, 5 to 9 lower. 1 is the brightest and has a lively melody.
@@ -35,7 +37,7 @@ export async function createMouth(folder: string, speaker = SPEAKER): Promise<(t
     const { samples, sampleRate } = await tts.generateAsync({
       text,
       enableExternalBuffer: false,
-      generationConfig: { sid: speaker, speed: SPEED, numSteps: STEPS, extra: { lang: 'en' } },
+      generationConfig: { sid: speaker, speed: SPEED, numSteps: STEPS, extra: { lang: languageOf(text) === 'hi' ? 'hi' : 'en' } },
     })
     const sound = polish(samples, sampleRate)
     return sound.length > 0 ? toWav(sound, sampleRate) : null

@@ -9,6 +9,8 @@ your day, keeps track of your projects, takes notes, reminds you, and can work i
 
 - **Listens and answers** (`Ctrl+Alt+J`, a click on him, or "Hey Buddy" if you turn that on). "What should I do now?", "move the demo
   to Monday and open Ledgerline in VS Code", "play the next song". He does it and tells you out loud.
+- **Speaks your language.** With a Sarvam key: Hindi, Hinglish, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi,
+  Tamil and Telugu. Say "कल Priya को invoice भेजना है" and it becomes a task for tomorrow. He answers the way you spoke.
 - **Lives on your desktop.** He sits on your windows, moves along with them, and naps when you are away. Drag him where you want him.
 - **Plans your day.** One thing to do now, with the reason, and the rest of the day around your classes and calls. When you fall
   behind, one click plans the rest again.
@@ -28,6 +30,19 @@ your day, keeps track of your projects, takes notes, reminds you, and can work i
 
 ![The Today sheet beside the town: the next task and the rest of the day](docs/today.png)
 
+## Built on Sarvam
+
+| Sarvam model | What it does in Buddy | Code |
+| --- | --- | --- |
+| **Saaras v4** | His ears: everything you say to him, with your project names as key terms | [`sarvam.ts`](src/main/ai/sarvam.ts) |
+| **Sarvam 105B** | His brain: understands the request, uses the tools that change tasks, plans, notes and apps, and answers | [`providers.ts`](src/main/ai/providers.ts) |
+| **Bulbul v4 Flash** | His voice, with a speaker for each language | [`sarvam.ts`](src/main/ai/sarvam.ts) |
+| **Dictate** | Typing by voice in any app: drops the "um"s, and when you correct yourself keeps only the correction | [`sarvam.ts`](src/main/ai/sarvam.ts) |
+
+What you say goes from the microphone to Saaras and then to Sarvam 105B, which can use several tools in turn. Bulbul speaks the answer in
+short pieces, so he starts talking before all of it has been made. When Sarvam cannot be reached, another provider with a key and the
+voice on your computer take over.
+
 ## Install
 
 You need Windows 10 or 11, [Node.js 24](https://nodejs.org) and Git.
@@ -42,8 +57,9 @@ npm run dist
 Then run the installer in `dist`. The first build downloads about 150 MB for his voice and ears. To try him without installing, run
 `npm run models` once and then `npm run dev`.
 
-Buddy asks for an AI key when you first meet. A free [Groq key](https://console.groq.com/keys) covers everything, including
-understanding speech. [Gemini](https://aistudio.google.com/apikey) and [Claude](https://platform.claude.com/settings/keys) keys also
+Buddy asks for an AI key when you first meet. A [Sarvam key](https://indus.sarvam.ai/key-management) covers everything: understanding
+you, thinking and speaking, in all his languages. A free [Groq key](https://console.groq.com/keys) also understands speech, and then his
+voice is made on your computer. [Gemini](https://aistudio.google.com/apikey) and [Claude](https://platform.claude.com/settings/keys) keys also
 work, and he switches to the next one when a provider is busy or out of quota. Without a key you still have tasks, planning by rules,
 notes, projects and reminders, but you cannot talk to him.
 
@@ -51,9 +67,10 @@ notes, projects and reminders, but you cannot talk to him.
 
 - Everything is stored in one SQLite file in `%APPDATA%\Buddy`. There is no account and no server.
 - **Microphone.** It is open only while he listens to you, unless you turn on "Hey Buddy". Then it stays open, and your computer
-  listens for the name by itself; nothing is sent until it hears it. What you say next goes to Groq to be turned into text, together with
+  listens for the name by itself; nothing is sent until it hears it. What you say next goes to Sarvam, or to Groq without a Sarvam key, to be turned into text, together with
   your project names so that they are spelled right. After an answer or a question he listens on for a few seconds. If he mistakes
-  something else for his name, the next words are sent as well. His own voice is made on your computer.
+  something else for his name, the next words are sent as well. With his Sarvam voice, the words he says
+  go to Sarvam as well. His other voices are made on your computer.
 - **Requests.** What you ask him, and what he needs to answer, goes to the AI provider you chose.
 - **Your apps.** Off until you turn it on. While he works in a window, the app's name, the address of a web page and what the window shows
   go to the AI provider, sometimes with a picture of that window. With a free Gemini key, Google may use it to improve its products.

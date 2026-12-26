@@ -323,7 +323,7 @@ function judgeWebsite(url: URL, { look, said }: Case): Verdict {
 function judgeAddress(text: string, wanted: Case): Verdict {
   const typed = text.trim()
   // Anything that does not start like an address is a search.
-  if (!/^(?:[a-z][a-z+.-]*:|(?:[\p{L}\p{N}_-]+\.)+[\p{L}\p{N}-]+(?:[/:?#]|$)|localhost|\[)/iu.test(typed)) return GO
+  if (!/^(?:[a-z][a-z+.-]*:|(?:[\p{L}\p{M}\p{N}_-]+\.)+[\p{L}\p{M}\p{N}-]+(?:[/:?#]|$)|localhost|\[)/iu.test(typed)) return GO
   const address = URL.parse(/^[a-z][a-z+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : `https://${typed}`)
   if (!address) return ask(`Open ${quote(typed)}?`)
   return /^https?:$/.test(address.protocol) ? judgeWebsite(address, wanted) : ask(`Open ${quote(typed)}?`)

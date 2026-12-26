@@ -136,16 +136,16 @@ function clockIn({ start, text }: ParsedResult): Clock | null {
 
 /** Finds "#ledgerline", "#campus connect" or a clear start of a name such as "#ledger". */
 function findTag(text: string, projects: Project[]): { start: number; end: number; projectId: number } | null {
-  const squash = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const squash = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')
   const longestFirst = [...projects].sort((a, b) => b.name.length - a.name.length)
-  for (const { index: start } of text.matchAll(/(?<!\S)#(?=[\p{L}\p{N}])/gu)) {
+  for (const { index: start } of text.matchAll(/(?<!\S)#(?=[\p{L}\p{M}\p{N}])/gu)) {
     const rest = text.slice(start + 1)
     for (const { id, name } of longestFirst) {
-      const letters = [...squash(name)].join('[^\\p{L}\\p{N}]{0,3}')
-      const whole = letters && rest.match(new RegExp(`^${letters}(?![\\p{L}\\p{N}])`, 'iu'))
+      const letters = [...squash(name)].join('[^\\p{L}\\p{M}\\p{N}]{0,3}')
+      const whole = letters && rest.match(new RegExp(`^${letters}(?![\\p{L}\\p{M}\\p{N}])`, 'iu'))
       if (whole) return { start, end: start + 1 + whole[0].length, projectId: id }
     }
-    const word = rest.match(/^[\p{L}\p{N}_-]+/u)![0]
+    const word = rest.match(/^[\p{L}\p{M}\p{N}_-]+/u)![0]
     const matches = projects.filter(({ name }) => squash(name).startsWith(squash(word)))
     if (word.length >= 3 && matches.length === 1) return { start, end: start + 1 + word.length, projectId: matches[0]!.id }
   }

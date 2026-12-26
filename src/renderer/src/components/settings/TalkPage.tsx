@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { languages } from '@shared/languages'
 import type { Settings } from '@shared/types'
 import { call, useAction, useQuery } from '../../lib/api'
 import { speak } from '../../lib/speech'
@@ -15,7 +16,7 @@ export function TalkPage({ settings }: { settings: Settings }) {
     <>
       {ai && !ai.speech && (
         <p className="mb-5">
-          To understand what you say, Buddy needs a free Groq key.{' '}
+          To understand what you say, Buddy needs a Sarvam or Groq key.{' '}
           <TextButton onClick={() => settingsPage.set('ai')}>Add one</TextButton>
         </p>
       )}
@@ -23,7 +24,7 @@ export function TalkPage({ settings }: { settings: Settings }) {
         <WakeWordSwitch settings={settings} />
       </Section>
       <Section title="His voice">
-        <Voices settings={settings} />
+        <Voices settings={settings} sarvam={ai?.providers.sarvam.hasKey ?? false} />
       </Section>
       <Section title="Your words">
         <SettingRow label="Language I speak">
@@ -33,9 +34,12 @@ export function TalkPage({ settings }: { settings: Settings }) {
               value={settings.speechLanguage ?? ''}
               onChange={(event) => void saveSettings({ speechLanguage: event.target.value || null })}
             >
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-              <option value="">Several</option>
+              <option value="">Whichever I speak</option>
+              {languages.map(({ code, name }) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
             </Select>
           )}
         </SettingRow>
@@ -72,11 +76,12 @@ export const WakeWordSwitch = ({ settings }: { settings: Settings }) => (
 )
 
 const voices: { id: Settings['voice']; label: string; hint: string }[] = [
-  { id: 'buddy', label: 'His own', hint: 'Made on this computer, so it works without the internet.' },
+  { id: 'sarvam', label: 'His Sarvam voice', hint: 'Speaks Hindi, Hinglish and nine more languages. Uses a little credit for every sentence.' },
+  { id: 'buddy', label: 'The one on this computer', hint: 'English and Hindi. Works without the internet.' },
   { id: 'windows', label: 'The Windows voice', hint: 'Plain, and easier on a slow computer.' },
 ]
 
-function Voices({ settings }: { settings: Settings }) {
+function Voices({ settings, sarvam }: { settings: Settings; sarvam: boolean }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [play, playing] = useAction(async () => {
     const text = `Hey${settings.name && ` ${settings.name}`}. Two things left today, and the first one takes an hour.`
@@ -101,6 +106,7 @@ function Voices({ settings }: { settings: Settings }) {
             type="radio"
             name="voice"
             checked={settings.voice === id}
+            disabled={id === 'sarvam' && !sarvam}
             onChange={() => {
               setProblem(null)
               void saveSettings({ voice: id })
@@ -109,7 +115,10 @@ function Voices({ settings }: { settings: Settings }) {
           />
           <span>
             <span className="font-semibold">{label}</span>
-            <span className="block text-sm text-ink-2">{hint}</span>
+            <span className="block text-sm text-ink-2">
+              {hint}
+              {id === 'sarvam' && !sarvam && ' Needs a Sarvam key.'}
+            </span>
           </span>
         </label>
       ))}

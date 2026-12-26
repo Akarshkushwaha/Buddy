@@ -57,8 +57,8 @@ export const isClock = (text: string): boolean => /^(?:[01]\d|2[0-3]):[0-5]\d$/.
 export const isMoment = (text: string): boolean => text[10] === 'T' && isDay(text.slice(0, 10)) && isClock(text.slice(11))
 export const momentToMs = (text: string): Ms => toMs(text.slice(0, 10), text.slice(11))
 
-/** Letters and digits only, so "Ledger line" and "ledgerline" are the same name. */
-export const squash = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+/** Letters with their vowel signs and digits only, so "Ledger line" and "ledgerline" are the same name. */
+export const squash = (text: string): string => text.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 
 /** An open task that already says this. "Gym" on Monday and "Gym" on Friday are two things, though. */
 export function alreadyOpen(input: TaskInput, open: Task[]): Task | undefined {
@@ -84,7 +84,7 @@ export function closestProject<P extends { name: string }>(name: string, project
 export function namedByUser({ hostname }: URL, said: string): boolean {
   const host = hostname.replace(/^www\./, '')
   if (new RegExp(`(?<![\\w.-])(?:www\\.)?${host.replace(/[.[\]]/g, '\\$&')}(?![\\w-]|\\.\\w)`, 'i').test(said)) return true
-  const spoken = said.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const spoken = said.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
   // "hacker news" also counts as "hackernews".
   const names = new Set(spoken.flatMap((word, i) => [word, word + (spoken[i + 1] ?? '')]))
   const labels = host.match(/^(.+)\.(?:com|org)$/)?.[1]?.split('.')

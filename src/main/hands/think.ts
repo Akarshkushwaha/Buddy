@@ -64,7 +64,7 @@ export function think({ goal, look, past, signal }: Situation): Promise<Thought>
     effort: 'low',
     timeout: 20_000,
     large: true,
-    first: look.picture ? 'gemini' : undefined,
+    first: look.picture ? 'gemini' : 'groq',
     signal,
   })
 }

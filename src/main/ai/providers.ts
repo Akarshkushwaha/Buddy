@@ -13,14 +13,15 @@ export interface Model {
 /** Fast, and with its own limits on Groq: used for dictation, and when the large model has run out. */
 export const GROQ_SMALL = 'openai/gpt-oss-20b'
 
-const NAME: Record<ProviderId, string> = { groq: 'Groq', gemini: 'Gemini', anthropic: 'Anthropic' }
+const NAME: Record<ProviderId, string> = { sarvam: 'Sarvam', groq: 'Groq', gemini: 'Gemini', anthropic: 'Anthropic' }
 const BASE_URL: Record<ProviderId, string> = {
+  sarvam: 'https://api.sarvam.ai/v2',
   groq: 'https://api.groq.com/openai/v1',
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
   anthropic: 'https://api.anthropic.com',
 }
 /** Claude thinks before it answers; the others are quick or stuck. */
-const TIMEOUT: Record<ProviderId, number> = { groq: 25_000, gemini: 25_000, anthropic: 90_000 }
+const TIMEOUT: Record<ProviderId, number> = { sarvam: 40_000, groq: 25_000, gemini: 25_000, anthropic: 90_000 }
 
 // ── What can go wrong ────────────────────────────────────────────────────
 
@@ -61,6 +62,7 @@ export function explain(error: unknown, { provider, name }: Model): AiError {
   if (status === 401 || status === 403 || (status === 400 && /api key not valid/i.test(message))) {
     return new AiError(provider, 'key', `${who} did not accept the key. Check it in Settings.`)
   }
+  if (status === 402) return new AiError(provider, 'limit', `${who} has no credits left. Add some on its website.`)
   if (status === 429) {
     const seconds = Number(error.headers?.get('retry-after'))
     const again = `Try again in ${seconds ? wait(seconds) : 'a minute'}.`
@@ -94,7 +96,7 @@ export class NobodyError extends Error {
 
 /** One message for the user when nobody could answer. */
 function nobody(failures: AiError[]): Error {
-  if (failures.length === 0) return new Error('Add an AI key in Settings first. Groq has a free one.')
+  if (failures.length === 0) return new Error('Add an AI key in Settings first, from Sarvam or, for free, from Groq.')
   if (failures.every((failure) => failure.problem === 'offline')) {
     return new Error('No AI can be reached. Check your internet connection.')
   }
@@ -108,7 +110,7 @@ function nobody(failures: AiError[]): Error {
 /** Every provider with a key, the preferred one first. */
 export function availableProviders(): ProviderId[] {
   const { provider } = getSettings()
-  const order: ProviderId[] = ['groq', 'gemini', 'anthropic']
+  const order: ProviderId[] = ['sarvam', 'groq', 'gemini', 'anthropic']
   if (provider !== 'auto') order.sort((a, b) => Number(b === provider) - Number(a === provider))
   return order.filter((id) => getKey(id) !== null)
 }
@@ -177,7 +179,7 @@ export interface ToolResult {
 interface Message {
   role: 'user' | 'assistant'
   text: string
-  /** A JPEG in base64. Groq's models cannot see, so they get only the text. */
+  /** A JPEG in base64. The models of Sarvam and Groq cannot see, so they get only the text. */
   picture?: string
 }
 
@@ -199,14 +201,31 @@ export function converse(model: Model, request: Request): Conversation {
   return model.provider === 'anthropic' ? withClaude(model, request) : withOpenAiStyle(model, request)
 }
 
-export const openAiClient = (provider: 'groq' | 'gemini', timeout = TIMEOUT[provider]): OpenAI =>
-  // No retries: the next provider is faster than waiting for this one.
-  new OpenAI({ apiKey: getKey(provider) ?? '', baseURL: BASE_URL[provider], maxRetries: 0, timeout })
+type OpenAiStyle = Exclude<ProviderId, 'anthropic'>
+
+export function openAiClient(provider: OpenAiStyle, timeout = TIMEOUT[provider]): OpenAI {
+  const apiKey = getKey(provider) ?? ''
+  return new OpenAI({
+    apiKey,
+    baseURL: BASE_URL[provider],
+    // No retries: the next provider is faster than waiting for this one.
+    maxRetries: 0,
+    timeout,
+    // Sarvam's own header works for everything it offers, a bearer token only for some.
+    ...(provider === 'sarvam' && { defaultHeaders: { Authorization: null, 'api-subscription-key': apiKey } }),
+  })
+}
+
+const FORMAT = 'Answer with JSON alone, matching this JSON Schema:'
+/** Sarvam thinks for 10 to 20 seconds before such an answer. */
+const FORMAT_TIMEOUT = 60_000
 
 function withOpenAiStyle({ provider, name }: Model, request: Request): Conversation {
-  const client = openAiClient(provider as 'groq' | 'gemini', request.timeout)
+  // Held to a format, Sarvam does not think first: measured, it then gave empty lists and wrong dates. Asked for it, it is right.
+  const asked = provider === 'sarvam' && request.json
+  const client = openAiClient(provider as OpenAiStyle, asked ? FORMAT_TIMEOUT : request.timeout)
   const messages: OpenAI.ChatCompletionMessageParam[] = [
-    { role: 'system', content: request.system },
+    { role: 'system', content: asked ? `${request.system}\n\n${FORMAT}\n${JSON.stringify(request.json)}` : request.system },
     ...request.messages.map(({ role, text, picture }): OpenAI.ChatCompletionMessageParam =>
       role === 'user' && picture && provider === 'gemini'
         ? {
@@ -229,17 +248,21 @@ function withOpenAiStyle({ provider, name }: Model, request: Request): Conversat
       model: name,
       messages,
       ...(tools && { tools }),
-      ...(request.json && {
+      ...(request.json && !asked && {
         response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: request.json } },
       }),
-      ...(name.startsWith('openai/gpt-oss') && { reasoning_effort: request.effort }),
+      ...((provider === 'sarvam' || name.startsWith('openai/gpt-oss')) && { reasoning_effort: request.effort }),
+      // Sarvam has no limit of its own. Its thinking counts towards this.
+      ...(provider === 'sarvam' && { max_tokens: 16_384 }),
     }
     const { choices } = await client.chat.completions.create(body, { signal: request.signal })
     const choice = choices?.[0]
     if (choice?.finish_reason === 'content_filter') throw declined(provider)
     if (!choice || choice.finish_reason === 'length') throw unusable(provider)
     // It goes back exactly as it came: Gemini keeps its thought signatures in the tool calls.
-    messages.push(choice.message)
+    // Sarvam gets it without the thinking, which is long and not needed again.
+    const { role, content, tool_calls } = choice.message
+    messages.push(provider === 'sarvam' ? { role, content, ...(tool_calls?.length && { tool_calls }) } : choice.message)
     const calls = (choice.message.tool_calls ?? []).flatMap((call) =>
       call.type === 'function' ? [{ id: call.id, name: call.function.name, input: readJson(plainMarks(call.function.arguments) || '{}') }] : [],
     )
@@ -310,7 +333,8 @@ const plainMarks = (text: string) => text.replace(/[\u2010\u2011]/g, '-').replac
 
 function readJson(text: string): unknown {
   try {
-    return JSON.parse(text)
+    // Models that are only asked for JSON like to put it in a code block.
+    return JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, ''))
   } catch {
     // The shape check that follows reports it.
     return undefined
@@ -320,7 +344,7 @@ function readJson(text: string): unknown {
 /** Not every provider knows these. Zod still checks them. */
 const BOUNDS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'minLength', 'minItems'])
 
-/** The JSON Schema of a Zod object in the plain form all three providers accept: null as a second type, no bounds. */
+/** The JSON Schema of a Zod object in the plain form all providers accept: null as a second type, no bounds. */
 export function jsonSchema(shape: z.ZodType): JsonSchema {
   const plain = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(plain)

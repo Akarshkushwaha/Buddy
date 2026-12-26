@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toWav } from '@shared/wav'
 
 export interface Recording {
   audio: Uint8Array
@@ -17,6 +18,14 @@ const SILENCE = 0.002
 const LISTEN_EVERY_MS = 50
 
 const MIME = 'audio/webm;codecs=opus'
+/** What speech models work with. */
+const RATE = 16_000
+
+/** Speech models take a WAV of any length, because it can be cut into pieces. */
+async function asWav(recording: Blob): Promise<Uint8Array> {
+  const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recording.arrayBuffer())
+  return toWav(sound.getChannelData(0), RATE)
+}
 
 const reasons: Record<string, string> = {
   NotAllowedError:
@@ -62,7 +71,7 @@ async function openTake(): Promise<Take> {
       looks++
     }, LISTEN_EVERY_MS)
 
-    // Plenty for speech, and a quarter of the default to upload before the text can appear.
+    // Plenty for speech.
     const recorder = new MediaRecorder(stream, { mimeType: MIME, audioBitsPerSecond: 32_000 })
     const chunks: Blob[] = []
     recorder.addEventListener('dataavailable', (event) => chunks.push(event.data))
@@ -80,7 +89,7 @@ async function openTake(): Promise<Take> {
         await stopped
       }
       release()
-      return { audio: new Uint8Array(await new Blob(chunks).arrayBuffer()), mime: MIME, seconds, silent }
+      return { audio: silent ? new Uint8Array() : await asWav(new Blob(chunks)), mime: 'audio/wav', seconds, silent }
     }
     return { analyser, finish, release }
   } catch (error) {

@@ -12,7 +12,7 @@ export interface InstalledApp {
 
 export const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')
 
-const wordsOf = (name: string) => name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+const wordsOf = (name: string) => name.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
 
 /** "vscode" stands for Visual Studio Code: the start of each word in turn. */
 function abbreviates(short: string, words: string[]): boolean {

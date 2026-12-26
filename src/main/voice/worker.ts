@@ -5,7 +5,7 @@ import type { FromWorker, Heard, ToWorker } from './engine'
 import { fullSpeed } from './fullSpeed'
 import { createMouth } from './mouth'
 import { createSenses } from './senses'
-import { toWav } from './wav'
+import { toWav } from '@shared/wav'
 
 const send = (message: FromWorker) => process.parentPort.postMessage(message)
 const heard = (what: Heard) => send({ heard: what })

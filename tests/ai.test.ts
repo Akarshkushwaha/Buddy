@@ -1,21 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, toDay, toMs } from '@shared/time'
+import { fromWav, toWav } from '@shared/wav'
 import {
   capture,
   chooseDay,
-  cleanUp,
   draftTasks,
+  saveKey,
+  say,
   sendChat,
+  takeDown,
   testProvider,
   transcribe,
   undoCapture,
 } from '../src/main/ai'
+import { cleanUp } from '../src/main/ai/speech'
 import { useComputer, type Computer } from '../src/main/computer'
 import { openDb } from '../src/main/db'
 import { listMessages } from '../src/main/db/history'
 import { addMemory, createNote, listMemories, listNotes } from '../src/main/db/notes'
 import { createProject, listProjects } from '../src/main/db/projects'
-import { saveSettings, setKey, useCipher } from '../src/main/db/settings'
+import { getSettings, saveSettings, setKey, useCipher } from '../src/main/db/settings'
 import { createTask, getTask, listTasks, updateTask } from '../src/main/db/tasks'
 
 const TODAY = toDay(Date.now())
@@ -28,10 +32,13 @@ vi.mock('../src/main/hands', async (original) => ({ ...(await original<object>()
 type Reply = Response | Error
 interface Sent {
   host: string
+  path: string
+  key: string | null
+  form: Record<string, unknown>
   body: Record<string, unknown> & { messages: { role: string; content: unknown }[] }
 }
 let sent: Sent[] = []
-let replies: Record<'groq' | 'gemini' | 'anthropic', Reply[]>
+let replies: Record<'sarvam' | 'groq' | 'gemini' | 'anthropic', Reply[]>
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -69,11 +76,18 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   sent = []
-  replies = { groq: [], gemini: [], anthropic: [] }
+  replies = { sarvam: [], groq: [], gemini: [], anthropic: [] }
   vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
-    const { hostname } = new URL(url instanceof Request ? url.url : url)
-    const host = hostname.includes('groq') ? 'groq' : hostname.includes('google') ? 'gemini' : 'anthropic'
-    sent.push({ host, body: typeof init?.body === 'string' ? JSON.parse(init.body) : {} } as Sent)
+    const { hostname, pathname } = new URL(url instanceof Request ? url.url : url)
+    const host = hostname.includes('sarvam') ? 'sarvam' : hostname.includes('groq') ? 'groq' : hostname.includes('google') ? 'gemini' : 'anthropic'
+    const headers = new Headers(init?.headers)
+    sent.push({
+      host,
+      path: pathname,
+      key: headers.get('api-subscription-key') ?? headers.get('authorization'),
+      form: init?.body instanceof FormData ? Object.fromEntries(init.body) : {},
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    } as Sent)
     const reply = replies[host].shift()
     if (!reply) throw new Error(`Unexpected request to ${host}`)
     if (reply instanceof Error) throw reply
@@ -565,9 +579,9 @@ describe('transcribe', () => {
     expect(await transcribe(clip, 'audio/webm;codecs=opus')).toBe(expected)
   })
 
-  it('needs a Groq key', async () => {
+  it('needs a key', async () => {
     setKey('groq', '')
-    await expect(transcribe(clip, 'audio/webm')).rejects.toThrow('needs a Groq key')
+    await expect(transcribe(clip, 'audio/webm')).rejects.toThrow('needs a Sarvam or Groq key')
   })
 })
 
@@ -589,4 +603,142 @@ describe('cleanUp', () => {
     expect(await cleanUp(raw)).toBe(raw)
     expect(sent).toHaveLength(1)
   })
+})
+
+// ── Sarvam ───────────────────────────────────────────────────────────────
+
+describe('with a Sarvam key', () => {
+  const RATE = 16_000
+  /** So many seconds of sound, with a silent moment at `pause`. */
+  const recording = (seconds: number, pause = -1) =>
+    toWav(Float32Array.from({ length: seconds * RATE }, (_, i) => (Math.abs(i / RATE - pause) < 0.2 ? 0 : Math.sin(i / 5) / 2)), RATE)
+  const clip = recording(2)
+  const inChat = () => sent.filter(({ path }) => path.endsWith('/chat/completions'))
+
+  beforeEach(() => setKey('sarvam', 's'))
+
+  it('takes its voice and any language with the first key only, and leaves later choices alone', () => {
+    setKey('sarvam', '')
+    expect(getSettings()).toMatchObject({ voice: 'buddy', speechLanguage: 'en' })
+    saveKey('sarvam', ' ')
+    expect(getSettings().voice).toBe('buddy')
+    saveKey('sarvam', 's')
+    expect(getSettings()).toMatchObject({ voice: 'sarvam', speechLanguage: null })
+    saveSettings({ voice: 'buddy', speechLanguage: 'ta' })
+    saveKey('sarvam', 'another')
+    expect(getSettings()).toMatchObject({ voice: 'buddy', speechLanguage: 'ta' })
+  })
+
+  it('asks Sarvam first, with its own header, and sends the results of tools back without the thinking', async () => {
+    const thinking = calls(['add_tasks', { tasks: [{ title: 'Invoice भेजना' }] }])
+    const body = (await thinking.json()) as { choices: { message: object }[] }
+    Object.assign(body.choices[0]!.message, { reasoning_content: 'long thoughts', refusal: null })
+    replies.sarvam = [json(body), says('हो गया, invoice list में है।')]
+    expect((await sendChat('कल invoice भेजना है')).text).toBe('हो गया, invoice list में है।')
+    expect(listTasks().map(({ title }) => title)).toEqual(['Invoice भेजना'])
+    expect(sent.map(({ host, path, key }) => [host, path, key])).toEqual(Array(2).fill(['sarvam', '/v2/chat/completions', 's']))
+    expect(inChat()[0]!.body).toMatchObject({ model: 'sarvam-105b', reasoning_effort: 'medium', max_tokens: 16_384 })
+    const back = inChat()[1]!.body.messages.find(({ role }) => role === 'assistant')!
+    expect(Object.keys(back).sort()).toEqual(['content', 'role', 'tool_calls'])
+  })
+
+  it('moves on to Groq when the credits have run out, and says so when nobody else is there', async () => {
+    replies.sarvam = [failure(402), failure(402)]
+    replies.groq = [says('Hello.')]
+    expect((await sendChat('hi')).text).toBe('Hello.')
+    setKey('groq', '')
+    setKey('gemini', '')
+    await expect(sendChat('hi')).rejects.toThrow('Sarvam has no credits left')
+  })
+
+  it('asks for a format in words, because Sarvam does not think when it is held to one', async () => {
+    const task = { title: 'Client demo', project: null, kind: 'task', due_date: TODAY, due_time: null, minutes: null, priority: 'normal', repeat: null, notes: null }
+    replies.sarvam = [says(`\n\`\`\`json\n${JSON.stringify({ projects: [], tasks: [task], notes: [], memories: [] })}\n\`\`\``)]
+    expect((await capture('client demo today')).tasks.map(({ title }) => title)).toEqual(['Client demo'])
+    expect(inChat()[0]!.body).not.toHaveProperty('response_format')
+    expect(inChat()[0]!.body.messages[0]!.content).toContain('"due_date"')
+  })
+
+  it('keeps apart titles that differ only in a vowel sign', async () => {
+    createTask({ title: 'कम' })
+    replies.sarvam = [calls(['add_tasks', { tasks: [{ title: 'काम' }] }]), says('हो गया।')]
+    await sendChat('काम जोड़ो')
+    expect(listTasks()).toHaveLength(2)
+  })
+
+  it('hears with Saaras in the chosen language or any, and gives it the names', async () => {
+    saveSettings({ speechLanguage: null, dictionary: ['Ledgerline', 'x'.repeat(65)] })
+    replies.sarvam = [json({ transcript: ' कल invoice भेजना है ' }), json({ transcript: 'வணக்கம்' })]
+    expect(await transcribe(clip, 'audio/wav')).toBe('कल invoice भेजना है')
+    saveSettings({ speechLanguage: 'ta' })
+    await transcribe(clip, 'audio/wav')
+    expect(sent.map(({ path, form }) => [path, form.model, form.mode, form.language_code])).toEqual([
+      ['/speech-to-text', 'saaras:v4', 'codemix', 'unknown'],
+      ['/speech-to-text', 'saaras:v4', 'codemix', 'ta-IN'],
+    ])
+    expect(JSON.parse(String(sent[0]!.form.keyterms))).toEqual(['Buddy', 'Ledgerline'])
+  })
+
+  it('cuts a long recording at a quiet moment and joins the words in order', async () => {
+    replies.sarvam = [json({ transcript: 'one' }), json({ transcript: 'two' }), json({ transcript: 'three' })]
+    expect(await transcribe(recording(70, 25), 'audio/wav')).toBe('one two three')
+    const seconds = await Promise.all(
+      sent.map(async ({ form }) => {
+        const { samples, rate } = fromWav(new Uint8Array(await (form.file as File).arrayBuffer()))!
+        return samples.length / rate
+      }),
+    )
+    expect(seconds[0]).toBeCloseTo(25, 0)
+    expect(Math.max(...seconds)).toBeLessThanOrEqual(30)
+    expect(seconds.reduce((sum, one) => sum + one, 0)).toBeCloseTo(70, 3)
+  })
+
+  it('lets Groq listen when Sarvam cannot, and gives the reason without Groq', async () => {
+    replies.sarvam = [failure(503), failure(403)]
+    replies.groq = [json({ text: 'Open the budget sheet now', segments: [] })]
+    expect(await transcribe(clip, 'audio/wav')).toBe('Open the budget sheet now')
+    setKey('groq', '')
+    await expect(transcribe(clip, 'audio/wav')).rejects.toThrow('Sarvam did not accept the key')
+  })
+
+  it('takes dictation with Dictate, which already cleans it', async () => {
+    saveSettings({ speechLanguage: 'od', dictionary: ['Priya'] })
+    replies.sarvam = [json({ transcript: 'um send it Friday no Thursday', text: 'Send it Thursday.', degraded: null })]
+    expect(await takeDown(clip, 'audio/wav')).toEqual({ raw: 'um send it Friday no Thursday', text: 'Send it Thursday.' })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ path: '/v2/dictate', form: { language_code: 'or-IN', mode: 'codemix', vocabulary: '[{"word":"Priya"}]' } })
+  })
+
+  it('writes the exact words when nothing is to be cleaned', async () => {
+    saveSettings({ cleanDictation: false })
+    replies.sarvam = [json({ transcript: 'um hello' })]
+    expect(await takeDown(clip, 'audio/wav')).toEqual({ raw: 'um hello', text: 'um hello' })
+    expect(sent[0]!.path).toBe('/speech-to-text')
+  })
+
+  it('still takes dictation when Dictate fails', async () => {
+    replies.sarvam = [failure(500), json({ transcript: 'send it' })]
+    expect(await takeDown(clip, 'audio/wav')).toEqual({ raw: 'send it', text: 'send it' })
+  })
+
+  it.each([
+    ['Two things left today.', null, 'en-IN'],
+    ['आज सिर्फ two things बची हैं।', null, 'hi-IN'],
+    ['आज दोन कामं आहेत.', 'mr', 'mr-IN'],
+    ['இன்று இரண்டு tasks உள்ளன.', null, 'ta-IN'],
+    ['ଆଜି ଦୁଇଟି କାମ ଅଛି।', null, 'od-IN'],
+  ])('says "%s" with Bulbul in the right language', async (text, speechLanguage, language) => {
+    saveSettings({ speechLanguage })
+    replies.sarvam = [json({ audios: [Buffer.from(clip).toString('base64')] })]
+    expect(fromWav(await say(text))!.samples.length).toBeGreaterThan(RATE)
+    expect(sent[0]).toMatchObject({ path: '/text-to-speech', body: { text, language_code: language, model: 'bulbul:v4-flash' } })
+  })
+
+  it.each([['no sound', []], ['something that is no WAV', ['AAAA']], ['silence', [Buffer.from(toWav(new Float32Array(RATE), RATE)).toString('base64')]]])(
+    'does not pass on %s as his voice',
+    async (_, audios) => {
+      replies.sarvam = [json({ audios })]
+      await expect(say('Hello.')).rejects.toThrow('could not use')
+    },
+  )
 })

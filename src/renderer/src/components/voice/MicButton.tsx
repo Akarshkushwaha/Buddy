@@ -23,7 +23,7 @@ export function MicButton({ onText, onError, onListening }: {
   const available = useQuery('ai.status', [], ['ai']).data?.speech
 
   const begin = async () => {
-    if (available === false) return onError('Speaking needs a Groq key. Add one in Settings.')
+    if (available === false) return onError('Speaking needs a Sarvam or Groq key. Add one in Settings.')
     setUnheard(false)
     setPhase('recording')
     try {

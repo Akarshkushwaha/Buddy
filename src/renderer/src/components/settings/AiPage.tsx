@@ -15,8 +15,8 @@ export function AiPage({ settings }: { settings: Settings }) {
       <div>
         <p className="mb-2 text-ink-2">
           To answer, plan or sort something, Buddy sends the provider your words and the tasks, projects, notes and memories that
-          belong to it, and for suggested tasks also the README, latest commits and TODO comments. What you say to him goes to Groq
-          to be written down. Your keys are stored encrypted on this computer.
+          belong to it, and for suggested tasks also the README, latest commits and TODO comments. What you say to him goes to
+          Sarvam to be written down, or to Groq without a Sarvam key, and his Sarvam voice gets the words he says. Your keys are stored encrypted on this computer.
         </p>
         <SettingRow
           label="Who answers first"

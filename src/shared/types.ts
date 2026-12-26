@@ -248,13 +248,13 @@ export interface CaptureResult {
   usedAi: boolean
 }
 
-export type ProviderId = 'groq' | 'gemini' | 'anthropic'
+export type ProviderId = 'sarvam' | 'groq' | 'gemini' | 'anthropic'
 
 export interface AiStatus {
   providers: Record<ProviderId, { hasKey: boolean; model: string }>
   /** Who answers first right now, or null with no key at all. */
   active: ProviderId | null
-  /** Speech-to-text needs a Groq key. */
+  /** Whether he can turn speech into text, which needs a Sarvam or Groq key. */
   speech: boolean
 }
 
@@ -381,8 +381,8 @@ export interface Settings {
   speechLanguage: string | null
   /** Read typed-chat replies aloud too. Talk mode always answers aloud. */
   speakReplies: boolean
-  /** 'buddy' is his own voice, made on this computer. 'windows' is the one Windows has. */
-  voice: 'buddy' | 'windows'
+  /** 'sarvam' speaks Indian languages and needs its key. 'buddy' is made on this computer. 'windows' is the one Windows has. */
+  voice: 'sarvam' | 'buddy' | 'windows'
   /** Listen for "Hey Buddy". The sound stays on this computer until he hears his name. */
   wakeWord: boolean
   /** May look at the window in front and use the mouse and keyboard in it. Sends what the window shows to the AI. */

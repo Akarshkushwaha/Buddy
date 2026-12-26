@@ -29,6 +29,8 @@ type VoiceEvent = 'voiceMic' | 'voiceClip' | 'voiceHush'
 
 export interface ConversationTools {
   engine: Engine
+  /** The sound of a sentence, or null when the page should read it with the Windows voice. */
+  speak: (text: string) => Promise<Uint8Array | null>
   /** Every change of what he is doing. */
   show: (state: BuddyState) => void
   /** To the one window that has the microphone and the speaker. */
@@ -37,7 +39,7 @@ export interface ConversationTools {
   onEscape: (cancel: (() => void) | null) => void
   /** Why nothing can be understood right now, in his words, or null when it can. */
   unavailable: () => string | null
-  settings: () => { voice: 'buddy' | 'windows'; wakeWord: boolean }
+  settings: () => { wakeWord: boolean }
   transcribe: (audio: Uint8Array, mime: string) => Promise<string>
   chat: (text: string, options: ChatOptions) => Promise<Pick<ChatMessage, 'text' | 'actions'>>
   /** The user told him to go to sleep. */
@@ -173,7 +175,7 @@ export function createConversation(tools: ConversationTools) {
     const clips = speechClips(spokenText(says))
     const { turn } = state
     const make = (text: string | undefined) =>
-      text && tools.settings().voice === 'buddy' ? engine.speak(text).catch(() => null) : Promise.resolve(null)
+      text ? tools.speak(text).catch(() => null) : Promise.resolve(null)
     let next = make(clips[0])
     if (clips.length === 0) return update({ ...patch, says })
     let mine = () => {}
@@ -389,7 +391,6 @@ export function createConversation(tools: ConversationTools) {
   const dictation = createDictation({
     ...tools.dictation,
     unavailable: () => tools.unavailable() ?? (engine.able() ? null : 'My ears are missing. Run npm run models once.'),
-    transcribe: tools.transcribe,
     record: (give) => {
       hearer = (heard) => {
         if (heard.kind !== 'words' && heard.kind !== 'nothing') return

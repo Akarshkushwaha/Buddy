@@ -13,6 +13,7 @@ export const defaultSettings: Settings = {
   ignoredApps: [],
   provider: 'auto',
   models: {
+    sarvam: 'sarvam-105b',
     groq: 'openai/gpt-oss-120b',
     gemini: 'gemini-flash-lite-latest',
     anthropic: 'claude-opus-5-6',

@@ -117,6 +117,20 @@ const fakeAi = (app) =>
     }
   })
 
+/** Writes down all that appears in his bubble. It closes after a moment, and a slow computer would look too late. */
+async function watchBubble(bubble) {
+  await bubble.evaluate(() => {
+    window.appeared ??= []
+    if (window.watching) return
+    window.watching = new MutationObserver(() => {
+      const text = document.querySelector('[role=status]')?.innerText
+      if (text && text !== window.appeared.at(-1)) window.appeared.push(text)
+    })
+    window.watching.observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  return (...words) => bubble.evaluate((words) => window.appeared.some((text) => words.every((word) => text.includes(word))), words)
+}
+
 let buddy = await start()
 try {
   await step('at the first start the town opens for the first meeting and he is not on the desktop yet', async () => {
@@ -182,12 +196,12 @@ try {
     await fakeAi(buddy.app)
     await buddy.call('ai.setKey', 'groq', 'not-a-real-key')
     await buddy.call('buddy.type', true)
+    const appeared = await watchBubble(buddy.bubble)
     const field = buddy.bubble.getByRole('textbox', { name: 'Tell Buddy' })
     await field.fill('Put the refund bug on my list')
     await field.press('Enter')
-    await buddy.bubble.getByText('Added "Fix the refund bug"').waitFor()
+    await until('his answer in the bubble', () => appeared('The refund bug is on your list.', 'Added "Fix the refund bug"'))
     await picture(buddy.bubble, 'bubble', { omitBackground: true })
-    assert.match(await buddy.bubble.getByRole('status').innerText(), /The refund bug is on your list\./)
     assert.deepEqual((await buddy.call('tasks.list')).map((task) => task.title), ['Fix the refund bug'])
     await buddy.bubble.getByRole('status').waitFor({ state: 'detached', timeout: patience(20_000) })
   })
@@ -256,8 +270,9 @@ try {
     const said = []
     await buddy.body.exposeFunction('noteState', (says) => says?.includes('Call the bank') && said.push(says))
     await buddy.body.evaluate(() => window.buddy.on('buddy', ({ activity, says }) => activity === 'talking' && window.noteState(says)))
+    const appeared = await watchBubble(buddy.bubble)
     await buddy.call('tasks.create', { title: 'Call the bank', remindAt: Date.now() - 1000 })
-    await buddy.bubble.getByText('Call').first().waitFor({ timeout: patience(45_000) })
+    await until('the reminder in his bubble', () => appeared('Call the bank'), 45)
     assert.ok(said.length > 0)
     assert.ok(!existsSync(join(data, 'notifications.log')), 'no Windows notification on top of it')
   })

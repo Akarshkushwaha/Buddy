@@ -26,8 +26,7 @@ function voice(overrides: Partial<Parameters<typeof createDictation>[0]> = {}) {
     finish: () => void log.push('stop'),
     forget: () => void log.push('drop'),
     show: (activity, says) => void shown.push([activity, says]),
-    transcribe: async () => 'um hello',
-    cleanUp: async () => 'Hello.',
+    takeDown: async () => ({ raw: 'um hello', text: 'Hello.' }),
     save: ({ text, app }) => void log.push(`save ${text} ${app}`),
     paste: async (text) => void log.push(`paste ${text}`),
     copy: async (text) => void log.push(`copy ${text}`),
@@ -95,12 +94,12 @@ describe('dictation', () => {
   })
 
   test('cancelling drops the words, also while they are being written down', async () => {
-    let answer = (_: string) => {}
-    const { control, log, give } = voice({ transcribe: () => new Promise((resolve) => (answer = resolve)) })
+    let answer = (_: { raw: string; text: string }) => {}
+    const { control, log, give } = voice({ takeDown: () => new Promise((resolve) => (answer = resolve)) })
     control.toggle()
     await give()
     control.cancel()
-    answer('hello')
+    answer({ raw: 'hello', text: 'hello' })
     await vi.advanceTimersByTimeAsync(0)
     expect(log).toEqual(['drop'])
     expect(control.isActive()).toBe(false)
@@ -111,7 +110,7 @@ describe('dictation', () => {
     ['a slip of the finger', { ...SPOKEN, seconds: 0.2 }, 'um hello'],
     ['no words', SPOKEN, ' '],
   ])('says so when there was %s', async (_, recording, words) => {
-    const { control, last, give } = voice({ transcribe: async () => words })
+    const { control, last, give } = voice({ takeDown: async () => ({ raw: words, text: words }) })
     control.toggle()
     await give(recording)
     expect(last()).toEqual(['sorry', 'I heard nothing.'])

@@ -324,7 +324,7 @@ export async function run(job: HandsJob, { desk, think, openApp, openWebsite, to
     const verdict = judge({ step, look, said, typed, copied: await copied() })
     if (verdict.may === 'go') return { step, look, asked: false }
     if (verdict.may === 'never') throw new Error(verdict.why)
-    const same = verdict.question.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+    const same = verdict.question.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')
     const sends = verdict.question.startsWith('Send "')
     // The end of the question says who gets it. A press that sends nothing readable goes by its button.
     const target = sends ? verdict.question.slice(verdict.question.indexOf('" ') + 1) : step.do === 'click' ? step.control.name : ''

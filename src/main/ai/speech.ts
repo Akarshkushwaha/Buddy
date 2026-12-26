@@ -2,6 +2,7 @@ import { toFile } from 'openai'
 import { listProjects } from '../db/projects'
 import { getKey, getSettings } from '../db/settings'
 import { converse, explain, GROQ_SMALL, openAiClient } from './providers'
+import { dictate, hear } from './sarvam'
 import { squash } from './words'
 
 const LISTEN = 'whisper-large-v3-turbo'
@@ -17,11 +18,26 @@ const HEARD_NOTHING = /^(?:thank you(?: (?:so|very) much)?(?: for watching)?|tha
 const soundsEmpty = (segment: { no_speech_prob: number; avg_logprob: number }) =>
   segment.no_speech_prob > 0.5 || segment.avg_logprob < -0.85
 
+/** Names he would otherwise guess at, the user's own list first. */
+const knownNames = () => [...new Set([...getSettings().dictionary, ...listProjects().map((project) => project.name)])]
+
 /** Turns a recording into text. Empty when nobody spoke. */
 export async function transcribe(audio: Uint8Array, mime: string): Promise<string> {
-  if (!getKey('groq')) throw new Error('Speech to text needs a Groq key. Add one in Settings.')
-  const { speechLanguage, dictionary } = getSettings()
-  const names = [...new Set([...dictionary, ...listProjects().map((project) => project.name)])]
+  const groq = getKey('groq') !== null
+  if (getKey('sarvam')) {
+    try {
+      return await hear(audio, ['Buddy', ...knownNames()])
+    } catch (error) {
+      if (!groq) throw error
+      console.warn('[ai] Groq listens instead:', (error as Error).message)
+    }
+  }
+  if (!groq) throw new Error('Speech to text needs a Sarvam or Groq key. Add one in Settings.')
+  return withWhisper(audio, mime)
+}
+
+async function withWhisper(audio: Uint8Array, mime: string): Promise<string> {
+  const { speechLanguage } = getSettings()
   const type = mime.match(/^audio\/(?:x-)?(\w+)/)?.[1] ?? 'webm'
   try {
     const { text, segments = [] } = await openAiClient('groq').audio.transcriptions.create({
@@ -30,8 +46,9 @@ export async function transcribe(audio: Uint8Array, mime: string): Promise<strin
       response_format: 'verbose_json',
       temperature: 0,
       // The model reads about 200 tokens of this, enough to learn how names are spelled.
-      prompt: ['Buddy', ...names].join(', ').slice(0, 600),
-      ...(speechLanguage && { language: speechLanguage }),
+      prompt: ['Buddy', ...knownNames()].join(', ').slice(0, 600),
+      // Odia is the one language here that Whisper does not know.
+      ...(speechLanguage && speechLanguage !== 'od' && { language: speechLanguage }),
     })
     const heard = text.trim()
     const madeUp = heard.split(/\s+/).length <= 3 || HEARD_NOTHING.test(heard.replace(/[.!,\s]+$/, ''))
@@ -73,4 +90,18 @@ export async function cleanUp(raw: string): Promise<string> {
     console.warn('[ai] clean-up failed, keeping the transcript:', (error as Error).message)
   }
   return raw
+}
+
+/** Takes down what the user dictates: what they said, and what is to be typed. */
+export async function takeDown(audio: Uint8Array, mime: string): Promise<{ raw: string; text: string }> {
+  const { cleanDictation } = getSettings()
+  if (cleanDictation && getKey('sarvam')) {
+    try {
+      return await dictate(audio, knownNames())
+    } catch (error) {
+      console.warn('[ai] dictation failed, trying it in two steps:', (error as Error).message)
+    }
+  }
+  const raw = await transcribe(audio, mime)
+  return { raw, text: cleanDictation ? await cleanUp(raw) : raw }
 }

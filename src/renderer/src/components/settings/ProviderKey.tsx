@@ -14,9 +14,15 @@ export interface Provider {
 
 export const providers: Provider[] = [
   {
+    id: 'sarvam',
+    name: 'Sarvam',
+    about: 'From India. He understands and speaks eleven languages with it, also mixed, as in Hinglish. Paid by use.',
+    keyPage: 'https://indus.sarvam.ai/key-management',
+  },
+  {
     id: 'groq',
     name: 'Groq',
-    about: 'Fast, free to start, and the one that writes down what you say.',
+    about: 'Fast and free to start. It writes down what you say when there is no Sarvam key.',
     keyPage: 'https://console.groq.com/keys',
   },
   {
@@ -125,7 +131,7 @@ export function ProviderKey({ provider: { id, name, keyPage }, hasKey }: { provi
         action="Remove key"
         onConfirm={() => void remove()}
       >
-        {id === 'groq' ? 'Without it he cannot understand what you say. ' : ''}
+        {id === 'sarvam' || id === 'groq' ? 'He understands what you say only with a Sarvam or Groq key. ' : ''}
         Buddy cannot show you the key again, so to undo this you would have to paste it again.
       </ConfirmDialog>
     </div>

@@ -22,7 +22,7 @@ export function spokenText(markdown: string): string {
     )
     .filter(Boolean)
     // Headings and list items have no full stop, and without one the voice runs them together.
-    .map((line) => (/[.!?:;…]["')]*$/.test(line) ? line : `${line}.`))
+    .map((line) => (/[.!?:;…।]["')]*$/.test(line) ? line : `${line}.`))
     .join(' ')
 }
 

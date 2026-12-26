@@ -4,14 +4,14 @@ import { parseEnv } from 'node:util'
 import { app, dialog, ipcMain, Menu, nativeTheme, type OpenDialogOptions, powerMonitor, safeStorage, session, shell } from 'electron'
 import { failed, started } from './errors'
 import type { ProviderId, VoiceClip } from '@shared/types'
-import { aiStatus, cleanUp, sendChat, transcribe } from './ai'
+import { aiStatus, saveKey, say, sendChat, takeDown, transcribe } from './ai'
 import { onChanged } from './bus'
 import type { Events } from '@shared/api'
 import { useComputer } from './computer'
 import { closeDb, openDb } from './db'
 import { addDictation } from './db/history'
 import { getProject } from './db/projects'
-import { getKey, getSettings, setKey, useCipher } from './db/settings'
+import { getKey, getSettings, useCipher } from './db/settings'
 import { type Companion, createCompanion } from './desktop/companion'
 import { computer } from './desktop/computer'
 import { testing } from './desktop/env'
@@ -27,9 +27,11 @@ import { openWeb } from './desktop/web'
 import { foreground, isKeyDown } from './desktop/win32'
 import { broadcast, colorWindowButtons, isOurPage, openTown, send, townWindow } from './desktop/windows'
 import { createConversation, startEngine } from './voice'
+import { createSpeaker } from './voice/speaker'
 import { answer, dataHandlers, type DesktopCall, type Handlers } from './handlers'
 
 const KEYS: Record<ProviderId, string> = {
+  sarvam: 'SARVAM_API_KEY',
   groq: 'GROQ_API_KEY',
   gemini: 'GEMINI_API_KEY',
   anthropic: 'ANTHROPIC_API_KEY',
@@ -65,8 +67,17 @@ function toVoiceWindow<E extends VoiceEvent>(event: E, payload: Events[E]): void
 }
 
 const engine = startEngine()
+const speak = createSpeaker({
+  voice: () => {
+    const { voice } = getSettings()
+    return voice === 'sarvam' && !getKey('sarvam') ? 'buddy' : voice
+  },
+  sarvam: say,
+  own: engine.speak,
+})
 const conversation = createConversation({
   engine,
+  speak,
   show: (state) => {
     companion.show(state)
     const town = townWindow()
@@ -74,7 +85,7 @@ const conversation = createConversation({
   },
   send: toVoiceWindow,
   onEscape,
-  unavailable: () => (aiStatus().speech ? null : 'I need a Groq key to understand you. You can add one in Settings.'),
+  unavailable: () => (aiStatus().speech ? null : 'I need a Sarvam or Groq key to understand you. You can add one in Settings.'),
   settings: getSettings,
   transcribe,
   chat: sendChat,
@@ -83,7 +94,7 @@ const conversation = createConversation({
   dictation: {
     foreground,
     isKeyDown,
-    cleanUp: async (raw) => (getSettings().cleanDictation ? cleanUp(raw) : raw),
+    takeDown,
     save: addDictation,
     paste: pasteText,
     copy: copyText,
@@ -114,7 +125,7 @@ function importKeys(): void {
   if (testing || app.isPackaged || !existsSync(file)) return
   const env = parseEnv(readFileSync(file, 'utf8'))
   for (const [provider, name] of Object.entries(KEYS) as [ProviderId, string][]) {
-    if (env[name] && !getKey(provider)) setKey(provider, env[name])
+    if (env[name] && !getKey(provider)) saveKey(provider, env[name])
   }
 }
 
@@ -168,7 +179,7 @@ const desktopHandlers: Handlers<DesktopCall> = {
     conversation.say(text.slice(0, 300))
   },
   // Without a sound from him, the page reads the text with the Windows voice.
-  'speech.speak': (text) => (getSettings().voice === 'buddy' ? engine.speak(text).catch(() => null) : null),
+  'speech.speak': speak,
   'buddy.menu': () => companion.menu(),
   'buddy.pose': () => companion.pose(),
   'buddy.bubble': (on) => companion.bubble(on),

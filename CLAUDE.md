@@ -25,7 +25,7 @@ Start tests through `npm test`, not `npx vitest`: VS Code's lower-case drive let
 - `src/main/handlers.ts` answers every call that needs only data. `src/main/index.ts` adds the ones that need Electron.
 - `src/main/planner.ts` decides order and times. The AI may choose the order; `pack()` always works out the times.
 - `src/main/today.ts` builds everything the Today screen shows, including the one thing to do now.
-- `src/main/ai` has the providers, the assistant and its tools, capture, and speech.
+- `src/main/ai` has the providers, the assistant and its tools, capture, and speech. `sarvam.ts` has Sarvam's ears, dictation and voice.
 - `src/main/computer.ts` lists what the assistant may do outside Buddy. It only opens and plays things. Anything that
   sends, changes or deletes must ask the user first.
 - `src/main/voice` owns what Buddy is doing (`BuddyState`): it hears, asks, answers and stops. Speech runs in a process of its own.
@@ -42,6 +42,7 @@ Start tests through `npm test`, not `npx vitest`: VS Code's lower-case drive let
 - Days are local `YYYY-MM-DD` strings and times are `HH:MM`. Use `src/shared/time.ts`; never `toISOString()` for a day.
 - Every write calls `changed(topic)`. Windows re-read by topic, so a missing topic means a stale screen.
 - Everything must work without AI: planning falls back to rules, capture to `parse.ts`.
+- Text can be in any Indian language. Match letters with `\p{L}\p{M}\p{N}`: without `\p{M}` vowel signs are lost, and `\b` knows only English.
 - API keys stay in the main process. Window titles are stored locally and are never sent to an AI provider.
 - Groq's free tier allows about 8,000 tokens a minute, so prompts must stay small.
 - The yellow highlighter means "happening now" and is used for nothing else.

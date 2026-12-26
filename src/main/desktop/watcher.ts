@@ -14,7 +14,7 @@ const KEEP = 30 * 86_400_000
 
 const PRIVATE = /\b(incognito|inprivate|private browsing)\b/i
 /** Letters and digits of any language, and what joins them into one name: "my-app" is not "app". */
-const WORD = '[\\p{L}\\p{N}_-]'
+const WORD = '[\\p{L}\\p{M}\\p{N}_-]'
 
 const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
 
