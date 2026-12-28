@@ -4,6 +4,7 @@ import { quickCommand, unfinished, withoutName, yesOrNo } from '../src/main/voic
 import { createEars, type Senses } from '../src/main/voice/ears'
 import type { Heard, Listening } from '../src/main/voice/engine'
 import { createSpeaker } from '../src/main/voice/speaker'
+import { atPace } from '../src/main/voice/wav'
 import { type ChatOptions, type ConversationTools, createConversation, inHisWords } from '../src/main/voice'
 
 vi.mock('electron', () => ({ app: {}, utilityProcess: {} }))
@@ -482,4 +483,12 @@ describe('whose voice he has', () => {
     expect(await speak('Four.')).toBe('windows')
     vi.useRealTimers()
   })
+})
+
+test('slowed sound is longer and has no seams between its chunks', () => {
+  const wave = (i: number) => Math.sin(i / 20)
+  const slow = atPace(0.9)
+  const out = Array.from({ length: 10 }, (_, chunk) => [...slow(Float32Array.from({ length: 1600 }, (_, i) => wave(chunk * 1600 + i)))]).flat()
+  expect(out.length).toBeCloseTo(16_000 / 0.9, -1)
+  expect(Math.max(...out.map((sample, i) => Math.abs(sample - wave(i * 0.9))))).toBeLessThan(0.001)
 })

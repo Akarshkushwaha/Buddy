@@ -14,3 +14,22 @@ export function polish(samples: Float32Array, rate: number): Float32Array {
   const gain = Math.min(LOUDNESS / loudness, HIGHEST_PEAK / peak)
   return cut.map((sample) => sample * gain)
 }
+
+/** Plays sound at another pace, chunk by chunk without a seam. */
+export function atPace(pace: number): (samples: Float32Array) => Float32Array {
+  if (pace === 1) return (samples) => samples
+  let last = 0
+  /** Where the next sample is, counted from the start of the chunk. -1 is the last one of the chunk before. */
+  let at = 0
+  return (samples) => {
+    const slowed = new Float32Array(Math.max(0, Math.ceil((samples.length - 1 - at) / pace)))
+    for (let i = 0; i < slowed.length; i++, at += pace) {
+      const before = Math.floor(at)
+      const from = before < 0 ? last : samples[before]!
+      slowed[i] = from + (at - before) * (samples[before + 1]! - from)
+    }
+    at -= samples.length
+    last = samples.at(-1) ?? last
+    return slowed
+  }
+}
